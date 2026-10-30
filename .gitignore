@@ -1,0 +1,10 @@
+# Secrets and your own data
+.env
+ipod.db
+ipod.db-*
+config.json
+
+node_modules/
+.impeccable/
+.DS_Store
+*.part

@@ -1,0 +1,9 @@
+# One headless sync, for machines that don't run the web UI. Triggered by ipod-sync-nightly.timer.
+[Unit]
+Description=iPod Sync, one run
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/rockbox-navidrome-sync
+ExecStart=%h/.bun/bin/bun src/cli.ts
