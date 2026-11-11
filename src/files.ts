@@ -1,11 +1,12 @@
 import { existsSync, openSync, readSync, closeSync, readdirSync, statSync, unlinkSync } from "node:fs";
 import { basename, extname, join } from "node:path";
 import { parseFile } from "music-metadata";
-import { db, settings } from "./db";
+import { db } from "./db";
 import { albumKey, recKey, sameLength } from "./keys";
-import type { Song } from "./navidrome";
+import { musicDir } from "./layout";
+import type { Song } from "./sources/types";
 
-// What's actually on the iPod, including music you copied there yourself. Tags are cached in the
+// What's actually on the player, including music you copied there yourself. Tags are cached in the
 // database by size + mtime, so only new or changed files are read on later scans.
 
 export const AUDIO = new Set([".flac", ".mp3", ".m4a", ".aac", ".alac", ".ogg", ".oga", ".opus", ".wav", ".aiff", ".aif", ".wma", ".ape", ".wv", ".mpc"]);
@@ -47,12 +48,11 @@ function unindex(path: string) {
 export function loadIndex() {
   byPath.clear();
   byKey.clear();
-  if (!settings.musicDir) return;
-  const prefix = settings.musicDir.replace(/\/+$/, "") + "/";
+  if (!musicDir()) return;
+  const prefix = musicDir().replace(/\/+$/, "") + "/";
   const rows = db.query<IpodFile, [string]>("SELECT * FROM ipod_files WHERE substr(path, 1, length(?1)) = ?1").all(prefix);
   rows.forEach(index);
 }
-loadIndex();
 
 const upsert = db.prepare(`
   INSERT OR REPLACE INTO ipod_files (path, size, mtime, artist, album_artist, album, title, duration, rec_key, album_key, song_id, by_app, lyrics_checked)
@@ -73,6 +73,15 @@ export function rememberCopied(path: string, s: Song) {
     rec_key: recKey(s.artist, s.title), album_key: albumKey(s.albumArtist || s.artist, s.album),
     song_id: s.id, by_app: 1, lyrics_checked: 0,
   });
+}
+
+// A file found to be a library song (copied by another computer, or before this one knew it): link them,
+// so it shows as synced music with its cover, and gets lyrics
+export function linkFile(path: string, songId: string) {
+  const f = byPath.get(path);
+  if (!f || f.song_id === songId) return;
+  db.run("UPDATE ipod_files SET song_id = ?, by_app = 1 WHERE path = ?", [songId, path]);
+  Object.assign(f, { song_id: songId, by_app: 1 });
 }
 
 export const markLyricsChecked = (path: string) => {
@@ -100,7 +109,7 @@ export async function scan(onProgress: (done: number) => void = () => {}) {
   loadIndex();
   const seen = new Set<string>();
   let read = 0;
-  for (const path of walk(settings.musicDir)) {
+  for (const path of walk(musicDir())) {
     seen.add(path);
     const st = statSync(path);
     const known = byPath.get(path);
@@ -123,7 +132,7 @@ export async function scan(onProgress: (done: number) => void = () => {}) {
     });
     if (++read % 25 === 0) onProgress(read);
   }
-  // Forget files that are gone (the database only; nothing on the iPod is deleted)
+  // Forget files that are gone (the database only; nothing on the player is deleted)
   for (const path of [...byPath.keys()]) {
     if (!seen.has(path)) {
       db.run("DELETE FROM ipod_files WHERE path = ?", [path]);
@@ -136,7 +145,7 @@ export async function scan(onProgress: (done: number) => void = () => {}) {
 export const fileAt = (path: string) => byPath.get(path);
 export const allFiles = () => [...byPath.values()];
 
-// A copy of this recording already on the iPod, optionally from a specific album
+// A copy of this recording already on the player, optionally from a specific album
 export function findCopy(artist: string, title: string, duration?: number | null, album?: string) {
   const hits = (byKey.get(recKey(artist, title)) ?? []).filter((f) => sameLength(f.duration, duration) && existsSync(f.path));
   return album === undefined ? hits[0] : hits.find((f) => f.album_key === album);

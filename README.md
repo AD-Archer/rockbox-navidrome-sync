@@ -1,88 +1,110 @@
-# rockbox-navidrome-sync
+# Nightly Player Sync
 
-Syncs music from Navidrome to a Rockbox iPod as original files (FLAC with embedded art), with playlists,
-Last.fm mixes, lyrics, and iPod plays sent back to Navidrome. Runs as a web UI or headless (e.g. nightly on a
-Raspberry Pi).
+A dock for your music player. Plug in a Rockbox iPod (or any other player) and it fills up from
+**Navidrome** or **Jellyfin**, plus **Audiobookshelf** and files you drop in: music, playlists, audiobooks,
+podcasts, movies and shows, converted to whatever the player can play.
 
-    bun install
-    bun start                 # web UI at http://localhost:4747
-    bun dev                   # same, restarts on code changes and reloads the page
-    bun run sync              # one sync, no UI (for cron / systemd)
-    bun run sync --dry-run    # show what would happen without touching the iPod
-    bun run sync --no-retry   # don't try again when songs fail
+![Dock: Cover Flow, the connected iPod and its sync status](docs/screenshots/dock.png)
+
+- Syncs when you plug in, every night, and whenever your list changes; ejects when done if you like
+- Any player: a Rockbox iPod works as is, others get a small `nightly-sync.txt`
+- Converts what the player can't play (optional), keeping tags and covers
+- Movies and shows are converted for Rockbox's video player; shows keep their newest episodes
+- Your list travels on the player, so any computer can sync it
+- Plays from the player go back to your library; lyrics, Last.fm mixes and playlists come along
+
+## Install
+
+Needs [Bun](https://bun.sh) (the installer offers it) and `ffmpeg` for converting.
+
+    git clone https://github.com/AD-Archer/rockbox-navidrome-sync.git nightly-player-sync
+    cd nightly-player-sync
+    ./install.sh          # first run creates .env: fill it in, then run it again
+
+It now runs in the background (systemd user service, or launchd on macOS) at <http://localhost:4747>.
+`./install.sh --lan` opens it to your network, `--linger` keeps it running when logged out (a Pi),
+`--status` and `--uninstall` do what they say. By hand: `bun start`, or `bun run sync` for one sync
+(`--dry-run`, `--player /media/ipod`, `--eject`).
 
 ## .env
 
-Copy `.env.example` to `.env` and fill it in:
+    NAVIDROME_URL=https://navidrome.example.com    # Navidrome and/or Jellyfin
+    NAVIDROME_USER=…
+    NAVIDROME_PASSWORD=…
+    JELLYFIN_URL=https://jellyfin.example.com      # also brings movies and shows
+    JELLYFIN_USER=…
+    JELLYFIN_PASSWORD=…                            # or JELLYFIN_API_KEY
+    AUDIOBOOKSHELF_URL=https://abs.example.com     # optional: audiobooks and podcasts
+    AUDIOBOOKSHELF_TOKEN=…
+    LASTFM_API_KEY=…                               # optional: Last.fm playlists
+    LASTFM_USER=…
+    KEYS_ON_PLAYER=yes                             # optional: see "Several computers"
 
-    server_url=https://navidrome.example.com
-    user=…
-    password=…
-    # optional
-    lastfm_api_key=…          # free key: https://www.last.fm/api/account/create
-    lastfm_user=…
-    HOST=0.0.0.0              # reach the UI from other machines (default: this machine only)
-    UI_PASSWORD=…             # ask for a password in the browser (any username)
-    PORT=4747
-    DB_FILE=/path/to/ipod.db
+Also `HOST=0.0.0.0`, `UI_PASSWORD`, `PORT`, `DATA_DIR`, `PLAYER_PATHS`. With both Navidrome and Jellyfin,
+pick which one to browse above the search box (showing both would list everything twice).
 
-Settings, your list and caches live in `ipod.db` (SQLite).
+## Players
 
-## On the iPod
+Players are found wherever drives get mounted. A Rockbox iPod (it has `.rockbox/`) needs no setup; for
+any other player choose **Set up as a player**, which writes `nightly-sync.txt` to the drive:
 
-    /Music/
-      Drake/
-        Views/            12 One Dance.mp3, cover.jpg, 12 One Dance.txt (lyrics)
-        Singles/          QUEBEC.flac
-    /Playlists/           Gym.m3u8, Last.fm Top - 7 days.m3u8 …
+```ini
+name = Work FiiO
+type = generic            # rockbox or generic
+formats = mp3, m4a, flac  # what it plays
+convert = yes             # convert the rest to convert_to; no = always copy originals
+convert_to = mp3
+bitrate = 320
+sync = music, podcasts    # what goes on it: music, audiobooks, podcasts, video
+eject = yes               # safely eject when a sync is done
+```
 
-- One-track releases and releases tagged as singles go in `<Artist>/Singles`.
-- Playlist entries are written the way Rockbox writes them (e.g. `/<HDD0>/Music/…`). The prefix is detected
-  from playlists already on the iPod; change it, the playlist folder or the path style in Settings › Playlists.
-- **Nothing is ever deleted from the iPod**, except junk (macOS `._` files, `.DS_Store`, unfinished
-  downloads) if that's switched on. Playlist files you made yourself are never overwritten.
-- After a sync, refresh Rockbox's database (Settings › General Settings › Database › Update Now, or turn on
-  Auto Update) to see new songs under Database; the Files browser shows them straight away.
+Leave something out of `sync` and it stays off that player (a player without a screen gets no video; video is
+only on by default for Rockbox). Everything in the file is also in **Player settings**, which saves back to it. On the player:
+
+    Music/<Artist>/<Album>/01 Song.flac        Playlists/<Name>.m3u8
+    Audiobooks/<Author>/<Book>/…               Podcasts/<Show>/2026-11-02 Episode.mp3
+    Videos/Movies/<Title (Year)>.mpg           Videos/TV Shows/<Show>/Season 01/S01E02 Title.mpg
 
 ## What gets synced
 
-- **Your list**: songs, albums, artists (all their own albums) and Navidrome playlists you tick and add.
-  Playlists can bring just their songs or the songs' full albums.
-- **Automatic rules** (Settings): every Navidrome playlist, your top N albums, and Last.fm playlists
-  (top tracks for 7 days / month / year, heavy rotation, discovery, loved), rebuilt every sync.
-- **Duplicates**: the iPod is scanned (tags are cached), so a song that's already there in any folder,
-  including music you copied yourself, isn't copied again; playlists point at that copy. Albums the library
-  has twice are synced once, and FLAC wins over MP3.
-- **Playlist checks**: every sync reports songs that couldn't be copied, Last.fm tracks that aren't in your
-  library, and entries in your own playlists that point at missing files.
-- **iPod plays**: with Rockbox's play log on, each sync reads `.rockbox/playback.log` (or `.scrobbler.log`
-  on older builds) and sends new plays to Navidrome, and on to Last.fm if Navidrome is linked. A play counts
-  after half the song or 4 minutes. The log itself is left alone. Set the iPod's clock (Settings › General
-  Settings › System › Time & Date); until then play times are estimated from the time of the sync.
-- **Generated playlists**: a picked playlist that Navidrome recreates under a new id (ListenBrainz's
-  Daily-Jams, Weekly-Exploration) is followed by name.
-- **Retries**: each song gets three tries (5 and 30 seconds apart). Copying stops early if the iPod is
-  unplugged or full, or 5 songs in a row fail (Navidrome is probably down). An unfinished sync carries on
-  when the iPod is plugged back in, or tries again 3 times, 15 minutes apart. `bun run sync` does the same
-  unless you pass `--no-retry`.
+Tick songs, albums, artists, playlists, books, podcasts, movies, shows or seasons and add them to your
+list. Settings adds rules on top: every playlist, your top albums, Last.fm mixes.
 
-## Raspberry Pi (or any always-on Linux box)
+![Your files: drop music, audiobooks, podcasts or videos onto the page](docs/screenshots/files.png)
 
-Bun needs a 64-bit OS (Raspberry Pi OS 64-bit on a Pi 3/4/5).
+- **Music already on the player** that's in your library joins your list, so music copied by another
+  computer or by hand is kept and synced too.
+- **Duplicates**: a song already on the player in any folder isn't copied again; playlists point at it.
+- **Converting** happens on your music server or with ffmpeg here (Settings). Video is converted by
+  Jellyfin to a small MPEG-2 stream first, so this computer's ffmpeg never has to decode HEVC or H.264.
+- **Plays** from Rockbox's play log go back to the library each song came from.
+- **Retries**: unplugging or a server outage just carries on next time.
 
-    curl -fsSL https://bun.sh/install | bash
-    git clone git@github.com:AD-Archer/rockbox-navidrome-sync.git ~/rockbox-navidrome-sync && cd ~/rockbox-navidrome-sync && bun install   # plus your .env
+## Shows and podcasts
 
-Mount the iPod in the same place every time, e.g. in `/etc/fstab` (put the iPod in Rockbox's USB mode):
+![A show's seasons, episodes and extras](docs/screenshots/shows.png)
 
-    LABEL=IPOD  /media/ipod  vfat  nofail,noauto,x-systemd.automount,x-systemd.device-timeout=5,uid=1000,gid=1000,umask=022,utf8  0 0
+Press **Seasons** on a show to pick the whole show, seasons, Specials, single episodes or extras. A whole
+show keeps its newest (or next unwatched) episodes, and podcasts their newest; as new ones arrive, older
+ones are removed. Only files this app copied for that show or podcast are ever removed, never anything
+you put there, never what another pick still wants, and never while the library can't be reached.
+Everything else follows one rule: **nothing is deleted from a player**.
 
-Then point the app at `/media/ipod/Music` and pick one:
+## Several computers
 
-- **Web UI + scheduling** (`deploy/ipod-sync.service`): the UI on your network, sync on plug-in, and the
-  nightly sync set in Settings.
-- **Headless only** (`deploy/ipod-sync-nightly.timer`): runs `bun src/cli.ts` every night at 03:00. Set the
-  music folder in the UI once, or add `--music /media/ipod/Music` to the unit's `ExecStart`.
+The player carries your list (`.nightly-sync/list.json`), and every sync merges it with this computer's,
+removals included, so home and work can take turns. With `KEYS_ON_PLAYER=yes`, the server logins go on
+the player too (plain text: anyone with the player can read them), so a computer without a `.env` can
+sync it.
 
-Install instructions are at the top of each unit file. An iPod Classic with a hard drive may need a powered
-USB hub on a Pi.
+![Player settings](docs/screenshots/player-settings.png)
+
+## Raspberry Pi
+
+Use a 64-bit OS, then `./install.sh --lan --linger`. Without a desktop, mount the player in the same place
+every time, e.g. in `/etc/fstab`:
+
+    LABEL=IPOD  /media/ipod  vfat  nofail,noauto,x-systemd.automount,uid=1000,gid=1000,umask=022,utf8  0 0
+
+A hard-drive iPod may need a powered USB hub. On Rockbox, turn on Database › Auto Update to see new songs.

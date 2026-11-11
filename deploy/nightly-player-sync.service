@@ -1,0 +1,23 @@
+# Web UI + sync when a player is plugged in + nightly sync. ./install.sh fills in @DIR@, @BUN@ and @HOST@
+# and installs this as a user service. By hand:
+#   sed -e "s|@DIR@|$PWD|" -e "s|@BUN@|$HOME/.bun/bin/bun|" -e "s|@HOST@|127.0.0.1|" deploy/nightly-player-sync.service \
+#     > ~/.config/systemd/user/nightly-player-sync.service
+#   systemctl --user enable --now nightly-player-sync
+#   sudo loginctl enable-linger $USER     # keep it running without being logged in
+[Unit]
+Description=Nightly Player Sync (music library to your portable player)
+After=network-online.target
+
+[Service]
+WorkingDirectory=@DIR@
+Environment=HOST=@HOST@
+ExecStart=@BUN@ src/server.ts
+Restart=on-failure
+RestartSec=10
+# Be a good background citizen: syncing and converting shouldn't slow the desktop down
+Nice=10
+IOSchedulingClass=idle
+MemoryHigh=400M
+
+[Install]
+WantedBy=default.target

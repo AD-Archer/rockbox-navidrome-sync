@@ -1,24 +1,25 @@
 import { existsSync } from "node:fs";
 import { db, foundMissing, listPicks, movePick, noteMissing, settings } from "./db";
-import { findCopy, type IpodFile } from "./ipod";
+import { fileAt, findCopy, linkFile, type IpodFile } from "./files";
 import { albumKey, primaryArtist, recKey, sameLength } from "./keys";
 import { lastfmPlaylists } from "./lastfm";
 import { songPath } from "./layout";
 import {
-  albumSongs, artistAlbumIds, ensureAlbums, findSong, getSong, listPlaylists, playlistSongs, quality, topAlbums, type Song,
-} from "./navidrome";
+  albumSongs, artistAlbumIds, ensureAlbums, findSong, getSong, listPlaylists, playlistSongs, quality, topAlbums,
+} from "./library";
+import type { Song } from "./sources/types";
 
-// Works out what belongs on the iPod and where each song lives, without copying anything.
+// Works out what belongs on the player and where each song lives, without copying anything.
 //
 // Duplicates: albums stay complete in their own folder, but anything else (single songs, playlist
 // and Last.fm tracks) reuses a copy that's already there, whether this app copied it or you did, and
 // otherwise takes the best version in the library (FLAC over MP3).
 
 export type Target = { path: string; title: string; artist: string; duration?: number | null };
-export type PlannedPlaylist = { name: string; source: "navidrome" | "lastfm"; targets: Target[]; unmatched: string[] };
+export type PlannedPlaylist = { name: string; source: "library" | "lastfm"; targets: Target[]; unmatched: string[] };
 export type Plan = {
   downloads: { song: Song; path: string }[];
-  present: number; // already on the iPod
+  present: number; // already on the player
   duplicates: number; // covered by another copy, so not copied again
   playlists: PlannedPlaylist[];
   songIds: Set<string>;
@@ -27,7 +28,7 @@ export type Plan = {
 
 const DAY = 24 * 3600 * 1000;
 
-// A Last.fm track -> a library song, or a file already on the iPod (cached, misses retried weekly)
+// A Last.fm track -> a library song, or a file already on the player (cached, misses retried weekly)
 async function matchLastfm(artist: string, title: string, duration?: number): Promise<Song | IpodFile | null> {
   // Bump the version when matching improves, so earlier misses are retried straight away
   const key = `v3|${recKey(artist, title)}`;
@@ -35,7 +36,7 @@ async function matchLastfm(artist: string, title: string, duration?: number): Pr
     "SELECT song_id, checked_at FROM lastfm_matches WHERE key = ?",
   ).get(key);
   if (hit?.song_id) {
-    const s = await getSong(hit.song_id);
+    const s = await getSong(hit.song_id).catch(() => null);
     if (s) return s;
   }
   const copy = findCopy(artist, title) ?? null;
@@ -73,7 +74,7 @@ export async function buildPlan({ withLastfm = true } = {}): Promise<Plan> {
   // a picked one that's gone follows its name to the new copy
   const followName = async (pl: (typeof navLists)[number], e: Error) => {
     const now = (await listPlaylists()).find((l) => l.name === pl.name && l.id !== pl.id);
-    if (!now) throw new Error(`no longer in Navidrome, remove it from your list (${e.message})`);
+    if (!now) throw new Error(`no longer in your library, remove it from your list (${e.message})`);
     movePick("playlist", pl.id, now.id, `pl-${now.id}`);
     pl.id = now.id;
     return playlistSongs(now.id);
@@ -102,7 +103,7 @@ export async function buildPlan({ withLastfm = true } = {}): Promise<Plan> {
     if (!prev || flacFirst(tracks) > flacFirst(prev)) albums.set(key, tracks);
   }
 
-  // Last.fm playlists, matched against the library and the iPod
+  // Last.fm playlists, matched against the library and the player
   const lfLists: { name: string; items: (Song | IpodFile)[]; unmatched: string[] }[] = [];
   if (withLastfm) {
     try {
@@ -173,6 +174,7 @@ export async function buildPlan({ withLastfm = true } = {}): Promise<Plan> {
       if (existsSync(own)) present++;
       else if (copy) duplicates++;
       else downloads.push({ song: s, path: own });
+      if (!fileAt(copy?.path ?? own)?.song_id) linkFile(copy?.path ?? own, s.id);
       place(s, copy?.path ?? own);
     }
     if (listedTwice) warnings.push(`Navidrome lists songs on "${tracks[0].album}" more than once; a full rescan in Navidrome usually fixes this`);
@@ -207,6 +209,7 @@ export async function buildPlan({ withLastfm = true } = {}): Promise<Plan> {
     if (existsSync(own)) present++;
     else if (copy) duplicates++;
     else downloads.push({ song: best, path: own });
+    if (!fileAt(copy?.path ?? own)?.song_id) linkFile(copy?.path ?? own, best.id);
     const t = place(best, copy?.path ?? own);
     placed.set(s.id, t);
     return t;
@@ -217,7 +220,7 @@ export async function buildPlan({ withLastfm = true } = {}): Promise<Plan> {
   const playlists: PlannedPlaylist[] = [];
   for (const pl of navLists) {
     const tracks = navTracks.get(pl.id);
-    if (tracks) playlists.push({ name: pl.name, source: "navidrome", targets: uniquePaths(tracks.map(resolve)), unmatched: [] });
+    if (tracks) playlists.push({ name: pl.name, source: "library", targets: uniquePaths(tracks.map(resolve)), unmatched: [] });
   }
   for (const l of lfLists) {
     const targets = l.items.map((m) =>

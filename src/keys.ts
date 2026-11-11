@@ -38,6 +38,11 @@ export function sameTitle(a: string, b: string) {
   };
   return censored(a, b) || censored(b, a);
 }
+// The library album that is this one: same name, an album artist in common ("Various Artists" counts as any)
+export const sameAlbum = (wantArtist: string, wantAlbum: string, artist: string, album: string) =>
+  norm(album) === norm(wantAlbum) &&
+  (/^various artists$/i.test(wantArtist) || [...artistKeys(artist)].some((k) => artistKeys(wantArtist).has(k)));
+
 export const albumKey = (albumArtist: string, album: string) => `${artistKey(albumArtist)}|${norm(album)}`;
 
 // Same key, and lengths within a few seconds when both are known ("Intro" on two albums isn't a dupe)

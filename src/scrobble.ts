@@ -1,12 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { db } from "./db";
-import { fileAt, findCopy } from "./ipod";
+import { fileAt, findCopy } from "./files";
 import { mountRoot, resolveEntry } from "./layout";
-import { findSong, scrobble } from "./navidrome";
+import { findSong, scrobble } from "./library";
 
-// Plays logged on the iPod are sent to Navidrome (which forwards them to Last.fm if you've linked it), so
-// iPod listening counts toward Most played. The logs are left untouched; lines already handled are
+// Plays logged on the player are sent to the library the song came from (Navidrome forwards them to
+// Last.fm if you've linked it), so listening away from home counts toward Most played. The logs are left untouched; lines already handled are
 // remembered in the database.
 //
 // Rockbox 4 writes .rockbox/playback.log when its play log is on:

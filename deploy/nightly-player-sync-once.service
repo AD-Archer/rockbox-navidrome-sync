@@ -1,0 +1,12 @@
+# One headless sync of every connected player, for machines that don't run the web UI.
+# Triggered by nightly-player-sync-once.timer. Fill in the paths like nightly-player-sync.service.
+[Unit]
+Description=Nightly Player Sync, one run
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@DIR@
+ExecStart=@BUN@ src/cli.ts
+Nice=10
+IOSchedulingClass=idle

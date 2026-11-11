@@ -3,31 +3,36 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>iPod Sync</title>
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#000000">
+<title>Nightly Player Sync</title>
 <style>
+  /* Dark only */
   :root {
-    --page: #e6e7ea; --surface: #f8f8f9; --ink: #1d1e20; --muted: #6c6f75; --line: #d6d8dc;
-    --blue: #2a7be4; --blue-hi: #7db5f6; --blue-lo: #1b60c0; --tint: rgba(42,123,228,.1);
+    --page: #18191b; --surface: #222326; --ink: #ececee; --muted: #8d9097; --line: #34363a;
+    --blue: #4a90ee; --blue-hi: #7db5f6; --blue-lo: #1b60c0; --tint: rgba(74,144,238,.16);
     --stage: #000; --cover: min(210px, 44vw);
-    color-scheme: light;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --page: #18191b; --surface: #222326; --ink: #ececee; --muted: #8d9097; --line: #34363a; --blue: #4a90ee; --tint: rgba(74,144,238,.16); color-scheme: dark; }
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
   button, input, select { font: inherit; color: inherit; }
   :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
   .wrap { max-width: 820px; margin: 0 auto; padding: 0 16px; }
+  [hidden] { display: none !important; }
 
   /* Header */
   header { background: var(--stage); color: #fff; }
-  header .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; }
-  header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
-  .device { display: flex; align-items: center; gap: 8px; background: #1c1c1e; border: 1px solid #333; border-radius: 999px; padding: 6px 12px 6px 10px; cursor: pointer; font-size: 13px; color: #ddd; }
-  .device:hover { background: #26262a; }
-  .device .led { width: 8px; height: 8px; border-radius: 50%; background: #555; }
+  header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 56px; }
+  header h1 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .head-actions { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .device { display: flex; align-items: center; gap: 8px; background: #1c1c1e; border: 1px solid #333; border-radius: 999px; padding: 6px 12px 6px 10px; cursor: pointer; font-size: 13px; color: #ddd; min-width: 0; }
+  .device:hover, .gear:hover { background: #26262a; }
+  .device .led { width: 8px; height: 8px; border-radius: 50%; background: #555; flex: none; }
   .device.on .led { background: #34c759; }
+  .device.busy .led { background: var(--blue-hi); }
+  #deviceText { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw; }
+  .gear { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: #1c1c1e; border: 1px solid #333; color: #ddd; cursor: pointer; padding: 0; }
 
   /* Cover Flow */
   .stage { background: radial-gradient(120% 90% at 50% 0%, #26282c 0%, #000 62%); color: #fff; padding: 28px 0 18px; overflow: hidden; user-select: none; }
@@ -44,18 +49,36 @@
   .scrub { display: block; width: min(420px, 70%); margin: 14px auto 0; accent-color: #bbb; }
   .flow-empty { height: calc(var(--cover) * 1.5); display: grid; place-items: center; color: #77797f; }
 
-  /* Sync */
-  .sync { display: flex; align-items: center; gap: 14px; padding: 20px 0 6px; }
-  .sync .now { width: 52px; height: 52px; border-radius: 4px; flex: none; background: var(--surface) center/cover; border: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); }
+  /* Dock */
+  .dock { margin-top: 20px; padding: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+  .switch { margin-bottom: 12px; max-width: 100%; overflow-x: auto; }
+  .sync { display: flex; align-items: center; gap: 14px; }
+  .sync .now { width: 52px; height: 52px; border-radius: 4px; flex: none; background: var(--page) center/cover; border: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); }
   .sync .text { flex: 1; min-width: 0; }
+  .pname { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--muted); min-width: 0; }
+  .pname span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .badge { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; background: var(--tint); color: var(--blue); white-space: nowrap; }
   .sync .head { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
   .sync .sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .btn { border: 0; border-radius: 999px; padding: 9px 18px; font-weight: 600; cursor: pointer; background: var(--blue); color: #fff; white-space: nowrap; }
   .btn:hover { filter: brightness(1.08); }
   .btn:disabled { opacity: .45; cursor: default; filter: none; }
   .btn.quiet { background: transparent; color: var(--blue); border: 1px solid var(--line); }
-  .track { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 10px 0 4px; box-shadow: inset 0 1px 2px rgba(0,0,0,.15); }
+  .track { height: 7px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 12px 0 4px; box-shadow: inset 0 1px 2px rgba(0,0,0,.15); }
   .track div { height: 100%; background: linear-gradient(var(--blue-hi), var(--blue) 50%, var(--blue-lo)); transform: scaleX(0); transform-origin: left; transition: transform .4s; }
+  .storage { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+  .storage .meter { flex: 1 1 120px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  .storage .meter div { height: 100%; background: var(--muted); width: 0; }
+  .storage .meter.full div { background: #d23c32; }
+  .dock-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .dock-actions .spacer { flex: 1; }
+  .dock .hint { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  .dock .msg { font-size: 13px; margin-top: 10px; }
+  .drive-list { list-style: none; margin: 14px 0 0; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .drive-list li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+  .drive-list li + li { border-top: 1px solid var(--line); }
+  .drive-list .meta .s { overflow-wrap: anywhere; white-space: normal; }
+  .linkish { border: 0; background: none; padding: 0; color: var(--blue); cursor: pointer; font-size: inherit; text-decoration: underline; }
   .failed { color: #d23c32; font-size: 13px; margin-top: 6px; }
 
   /* Search + tabs */
@@ -68,6 +91,7 @@
   .tabs { display: flex; gap: 4px; margin-bottom: 4px; overflow-x: auto; }
   .tab { border: 0; background: none; padding: 8px 12px; border-radius: 8px; cursor: pointer; color: var(--muted); font-weight: 500; white-space: nowrap; }
   .tab[aria-selected=true] { color: var(--ink); background: var(--surface); }
+  .lib-switch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 22px 0 -12px; font-size: 13px; color: var(--muted); }
   .tab .n { font-variant-numeric: tabular-nums; opacity: .7; margin-left: 4px; }
 
   /* Rows */
@@ -78,9 +102,9 @@
   label.song:hover { background: var(--tint); }
   .song:has(.box:checked) { background: var(--tint); }
   .section { padding: 12px 12px 6px; font-size: 13px; font-weight: 600; color: var(--muted); background: var(--page); }
-  .section.split { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; }
+  .section.split { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; flex-wrap: wrap; }
   .seg { display: inline-flex; background: var(--line); border-radius: 8px; padding: 2px; }
-  .seg button { border: 0; background: none; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; }
+  .seg button { border: 0; background: none; padding: 4px 12px; border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; }
   .seg button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
   .thumb { width: 44px; height: 44px; border-radius: 4px; flex: none; background: var(--line); object-fit: cover; }
   .thumb.round { border-radius: 50%; }
@@ -96,37 +120,42 @@
   .box { appearance: none; margin: 0; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--muted); cursor: pointer; flex: none; display: grid; place-items: center; }
   .box:checked { background: var(--blue); border-color: var(--blue); }
   .box:checked::after { content: ""; width: 10px; height: 6px; border: solid #fff; border-width: 0 0 2px 2px; transform: translateY(-1px) rotate(-45deg); }
-  .mini { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--blue); }
+  .mini { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 12px; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--blue); white-space: nowrap; }
   .mini:hover { background: var(--page); }
-  a.mini { text-decoration: none; display: inline-block; }
+  a.mini, label.mini { text-decoration: none; display: inline-block; }
   .mini.rm { color: var(--muted); font-weight: 500; }
   .mode { font-size: 13px; padding: 3px 6px; border-radius: 6px; border: 1px solid var(--line); background: var(--page); }
   .empty { padding: 32px 16px; text-align: center; color: var(--muted); }
+  .up .track { margin: 6px 0 0; height: 4px; }
+  .up .track div { transition: none; }
   @media (max-width: 560px) { .plays, .song .fmt { display: none; } .act { min-width: 0; } }
+
+  /* Drop overlay */
+  .drop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: color-mix(in srgb, var(--blue) 22%, rgba(0,0,0,.55)); color: #fff; pointer-events: none; }
+  .drop div { border: 2px dashed rgba(255,255,255,.8); border-radius: 18px; padding: 36px 28px; margin: 16px; text-align: center; font-size: 18px; font-weight: 600; }
+  .drop small { display: block; font-size: 14px; font-weight: 400; opacity: .85; margin-top: 4px; }
 
   /* Batch bar */
   .batch { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: -32px 0 32px; padding: 10px 10px 10px 18px; border-radius: 14px; background: var(--ink); color: var(--page); box-shadow: 0 10px 30px rgba(0,0,0,.25); }
-  .batch[hidden] { display: none; }
   .batch .count { flex: 1; font-weight: 600; min-width: 120px; }
   .batch .mode { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--page) 35%, transparent); }
   .batch .mini { color: inherit; border-color: color-mix(in srgb, var(--page) 35%, transparent); font-weight: 500; }
   .batch .mini:hover { background: color-mix(in srgb, var(--page) 12%, transparent); }
 
-  /* Settings */
-  dialog { border: 1px solid var(--line); border-radius: 16px; padding: 22px; width: min(460px, calc(100% - 32px)); background: var(--surface); color: var(--ink); }
+  /* Dialogs */
+  dialog { border: 1px solid var(--line); border-radius: 16px; padding: 22px; background: var(--surface); color: var(--ink); max-height: calc(100vh - 32px); overflow: auto; width: min(560px, calc(100% - 32px)); }
   dialog::backdrop { background: rgba(0,0,0,.45); }
-  dialog h2 { margin: 0 0 16px; font-size: 18px; }
+  dialog h2 { margin: 0 0 6px; font-size: 18px; }
+  dialog .lead { font-size: 13px; color: var(--muted); margin: 0 0 16px; }
   .field { margin-bottom: 18px; }
-  .field > label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+  .field > label, .field > .label { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; }
   .field .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
   .field input[type=text], .field input[type=number] { width: 100%; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--page); }
   .field input[type=number] { width: 110px; }
-  .drives { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer; }
   .check input { margin-top: 3px; accent-color: var(--blue); }
   /* Save comes first in the DOM so Enter saves; shown on the right */
   .row-end { display: flex; flex-direction: row-reverse; justify-content: flex-start; gap: 8px; position: sticky; bottom: -22px; background: var(--surface); padding: 12px 0 0; }
-  dialog { max-height: calc(100vh - 32px); overflow: auto; width: min(560px, calc(100% - 32px)); }
   .group { border-top: 1px solid var(--line); padding-top: 16px; margin-top: 4px; }
   .group h3 { margin: 0 0 4px; font-size: 15px; }
   .group > .hint { font-size: 13px; color: var(--muted); margin: 0 0 14px; }
@@ -135,21 +164,51 @@
   .field select { width: 100%; }
   .checks { display: grid; gap: 10px; margin-bottom: 18px; }
   .path { font: 12px ui-monospace, Menlo, monospace; background: var(--page); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; margin-top: 8px; overflow-wrap: anywhere; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { position: relative; cursor: pointer; }
+  .chip input { position: absolute; opacity: 0; pointer-events: none; }
+  .chip span { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; background: var(--page); }
+  .chip input:checked + span { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .chip input:focus-visible + span { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .radios { display: grid; gap: 8px; }
   @media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
 
+  /* Show dialog: seasons, episodes and extras */
+  .show-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+  .show-head .thumb { width: 64px; height: 64px; }
+  .show-head h2 { margin: 0; overflow-wrap: anywhere; }
+  .show-head .lead { margin: 2px 0 0; }
+  .keep-opts { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: end; margin: 12px 0; }
+  .keep-opts .field { margin: 0; }
+  .keep-opts.off { opacity: .5; }
+  .season { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: var(--page); overflow: hidden; }
+  .season summary { display: flex; align-items: center; gap: 10px; padding: 10px 12px; cursor: pointer; font-weight: 600; font-size: 14px; list-style: none; }
+  .season summary::-webkit-details-marker { display: none; }
+  .season summary::before { content: "›"; color: var(--muted); font-size: 18px; line-height: 1; transition: transform .2s; }
+  .season[open] summary::before { transform: rotate(90deg); }
+  .season summary .n { flex: 1; font-weight: 400; color: var(--muted); font-size: 13px; text-align: right; white-space: nowrap; }
+  .eps { list-style: none; margin: 0; padding: 0; background: var(--surface); border-top: 1px solid var(--line); }
+  .eps li + li { border-top: 1px solid var(--line); }
+  .eps .song { padding: 7px 12px; }
+  .eps .code { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); white-space: nowrap; }
+  .eps .meta .t { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
+  .whole { display: flex; align-items: center; gap: 10px; padding: 8px 12px; font-size: 14px; cursor: pointer; border-top: 1px solid var(--line); background: var(--surface); }
+  .whole:has(.box:checked) { background: var(--tint); }
+  .eps .state { font-size: 12px; }
+  @media (max-width: 560px) { .keep-opts { grid-template-columns: 1fr; } }
+
   /* Sync report */
-  .actions { display: flex; gap: 8px; }
-  .report { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .report { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
   .report summary { cursor: pointer; padding: 4px 0; }
   .report .body { padding: 6px 0 4px; }
   .report table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; }
   .report th { text-align: left; font-weight: 600; padding: 4px 8px 4px 0; }
-  .report td { padding: 4px 8px 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .report td { padding: 4px 8px 4px 0; border-top: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
   .report td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .report p { margin: 6px 0; }
-  .report ul { margin: 4px 0 10px; padding-left: 18px; }
-  .warn { color: #b26b00; }
-  @media (prefers-color-scheme: dark) { .warn { color: #e2a64a; } }
+  .report ul { margin: 4px 0 10px; padding-left: 18px; overflow-wrap: anywhere; }
+  .warn { color: #e2a64a; }
 
   @media (prefers-reduced-motion: reduce) { .cover, .track div { transition: none; } }
 </style>
@@ -157,8 +216,13 @@
 <body>
 <header>
   <div class="wrap">
-    <h1>iPod Sync</h1>
-    <button class="device" id="device"><span class="led"></span><span id="deviceText">Set up</span></button>
+    <h1>Nightly Player Sync</h1>
+    <div class="head-actions">
+      <button class="device" id="device" title="Player settings"><span class="led"></span><span id="deviceText">No player</span></button>
+      <button class="gear" id="settingsBtn" aria-label="Settings" title="Settings">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+      </button>
+    </div>
   </div>
 </header>
 
@@ -169,22 +233,36 @@
 </section>
 
 <main class="wrap">
-  <div class="sync">
-    <div class="now" id="now">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><rect x="8" y="5" width="8" height="6" rx="1"/><circle cx="12" cy="16" r="2.6"/></svg>
+  <section class="dock" id="dock" aria-label="Player">
+    <div class="switch" id="switch" hidden><div class="seg" role="group" aria-label="Show player" id="players"></div></div>
+    <div class="sync">
+      <div class="now" id="now">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><rect x="8" y="5" width="8" height="6" rx="1"/><circle cx="12" cy="16" r="2.6"/></svg>
+      </div>
+      <div class="text">
+        <div class="pname" id="pname" hidden><span id="pnameText"></span><span class="badge" id="ptype"></span></div>
+        <div class="head" id="head">…</div>
+        <div class="sub" id="sub"></div>
+      </div>
     </div>
-    <div class="text">
-      <div class="head" id="head">…</div>
-      <div class="sub" id="sub"></div>
-    </div>
-    <div class="actions">
-      <button class="btn quiet" id="previewBtn" title="Shows what a sync would do without changing the iPod">Preview</button>
+    <div class="track" id="trackBox"><div id="bar"></div></div>
+    <div class="storage" id="storage" hidden><div class="meter" id="meter"><div id="meterBar"></div></div><span id="storageText"></span><span id="lastSync"></span></div>
+    <div class="dock-actions" id="dockActions">
       <button class="btn" id="syncBtn">Sync now</button>
+      <button class="btn quiet" id="previewBtn" title="Shows what a sync would do without changing the player">Preview</button>
+      <span class="spacer"></span>
+      <button class="btn quiet" id="playerBtn">Player settings</button>
+      <button class="btn quiet" id="ejectBtn" title="Safely eject so you can unplug it">Eject</button>
     </div>
-  </div>
-  <div class="track"><div id="bar"></div></div>
-  <details class="report" id="report" hidden><summary id="reportSummary"></summary><div class="body" id="reportBody"></div></details>
+    <div class="hint" id="configHint" hidden></div>
+    <ul class="drive-list" id="drives" hidden></ul>
+    <div class="msg warn" id="dockMsg" hidden></div>
+    <details class="report" id="report" hidden><summary id="reportSummary"></summary><div class="body" id="reportBody"></div></details>
+  </section>
 
+  <div class="lib-switch" id="libSwitch" hidden title="Search and Most played show one library; songs already on your list keep syncing.">
+    <span>Music library</span><div class="seg" role="group" aria-label="Music library" id="libs"></div>
+  </div>
   <div class="search" id="searchBox">
     <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     <input id="q" type="search" placeholder="Search artists, albums or songs" autocomplete="off" aria-label="Search your library">
@@ -194,12 +272,18 @@
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-view="top">Most played</button>
     <button class="tab" role="tab" data-view="playlists">Playlists</button>
-    <button class="tab" role="tab" data-view="mine">On your list<span class="n" id="nMine"></span></button>
-    <button class="tab" role="tab" data-view="ipod">On iPod</button>
+    <button class="tab" role="tab" data-view="book" data-shelf hidden>Audiobooks</button>
+    <button class="tab" role="tab" data-view="podcast" data-shelf hidden>Podcasts</button>
+    <button class="tab" role="tab" data-view="movie" data-shelf hidden>Movies</button>
+    <button class="tab" role="tab" data-view="series" data-shelf hidden>Shows</button>
+    <button class="tab" role="tab" data-view="mine">Your list<span class="n" id="nMine"></span></button>
+    <button class="tab" role="tab" data-view="files" id="filesTab">Your files<span class="n" id="nFiles"></span></button>
+    <button class="tab" role="tab" data-view="player" id="playerTab">On player</button>
     <button class="tab" role="tab" data-view="missing">Missing<span class="n" id="nMissing"></span></button>
     <button class="tab" role="tab" data-view="search" id="searchTab" hidden>Results</button>
   </div>
   <ul class="list" id="list"><li class="empty">Loading…</li></ul>
+  <input type="file" id="fileInput" multiple accept="audio/*,video/*,.flac,.mp3,.m4a,.m4b,.aac,.alac,.ogg,.oga,.opus,.wav,.aif,.aiff,.wma,.ape,.wv,.mpc,.mp4,.mkv,.avi,.mov,.m4v,.webm,.mpg,.mpeg,.wmv,.ts" hidden>
 
   <div class="batch" id="batch" hidden>
     <span class="count" id="batchCount"></span>
@@ -208,53 +292,152 @@
       <option value="albums">Playlist songs + full albums</option>
     </select>
     <button class="mini" id="batchClear">Clear</button>
-    <button class="btn" id="batchAdd">Add to iPod</button>
+    <button class="btn" id="batchAdd">Add to your list</button>
   </div>
 </main>
 
-<dialog id="settings">
-  <form method="dialog" id="settingsForm">
-    <h2>Settings</h2>
-    <div class="field">
-      <label for="dir">iPod music folder</label>
-      <input id="dir" type="text" placeholder="/Volumes/IPOD/Music" spellcheck="false">
-      <div class="drives" id="drives"></div>
-      <div class="hint">One folder per artist goes in here, with albums and a Singles folder inside.</div>
+<div class="drop" id="drop" hidden><div>Drop files to add them<small>Music, audiobooks, podcasts or videos. They go onto every player.</small></div></div>
+
+<dialog id="playerSettings">
+  <form method="dialog" id="playerForm">
+    <h2 id="playerTitle">Player settings</h2>
+    <p class="lead">Saved to <code>nightly-sync.txt</code> on the player itself, so it keeps its settings wherever you plug it in.</p>
+    <div class="two">
+      <div class="field">
+        <label for="pName">Name</label>
+        <input id="pName" type="text" maxlength="60" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="pType">Type</label>
+        <select id="pType">
+          <option value="rockbox">Rockbox (iPod and others)</option>
+          <option value="generic">Other music player</option>
+        </select>
+      </div>
+    </div>
+    <div class="path" id="pRoot" style="margin: -8px 0 18px"></div>
+
+    <div class="group">
+      <h3>Folders</h3>
+      <p class="hint">On the player's drive. One folder per artist goes in the music folder, with albums and a Singles folder inside.</p>
+      <div class="two">
+        <div class="field">
+          <label for="pMusic">Music folder</label>
+          <input id="pMusic" type="text" placeholder="Music" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="pPlaylists">Playlists folder</label>
+          <input id="pPlaylists" type="text" placeholder="Playlists" spellcheck="false">
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>What goes on this player</h3>
+      <p class="hint">Leave something off and it's skipped for this player only, e.g. a player without a screen gets no video.</p>
+      <div class="chips" id="content"></div>
+    </div>
+    <div class="group">
+      <h3>Audiobooks, podcasts and video</h3>
+      <p class="hint">Folders on the player's drive, next to the music folder.</p>
+      <div class="two">
+        <div class="field">
+          <label for="pAudiobooks">Audiobooks folder</label>
+          <input id="pAudiobooks" type="text" placeholder="Audiobooks" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="pPodcasts">Podcasts folder</label>
+          <input id="pPodcasts" type="text" placeholder="Podcasts" spellcheck="false">
+        </div>
+      </div>
+      <div class="checks"><label class="check"><input id="pVideo" type="checkbox"><span>Put video on this player<br><span class="hint">Converted with ffmpeg for Rockbox's video player.</span></span></label></div>
+      <div class="two" id="videoOpts">
+        <div class="field">
+          <label for="pVideos">Videos folder</label>
+          <input id="pVideos" type="text" placeholder="Videos" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="pVideoSize">Video size</label>
+          <input id="pVideoSize" type="text" placeholder="320x240" pattern="\d{2,4}x\d{2,4}" spellcheck="false">
+          <div class="hint">iPod Video/Classic screens are 320x240.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Formats</h3>
+      <label class="check"><input id="pConvert" type="checkbox"><span>Convert songs it can't play<br><span class="hint">Off: original files are always copied as they are.</span></span></label>
+      <div class="field" id="convertOpts">
+        <span class="label">It can play</span>
+        <div class="chips" id="formats"></div>
+      </div>
+      <div class="two" id="convertOpts2">
+        <div class="field">
+          <label for="pConvertTo">Convert others to</label>
+          <select id="pConvertTo">
+            <option value="mp3">MP3</option><option value="m4a">AAC (M4A)</option><option value="ogg">Ogg Vorbis</option><option value="opus">Opus</option><option value="flac">FLAC</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="pBitrate">Bitrate (kbps)</label>
+          <input id="pBitrate" type="number" min="32" max="1411" step="1">
+        </div>
+      </div>
     </div>
 
     <div class="group">
       <h3>Playlists</h3>
       <p class="hint">How playlist files find your songs. The defaults match what Rockbox writes itself.</p>
-      <div class="field">
-        <label for="playlistDir">Playlist folder</label>
-        <input id="playlistDir" type="text" spellcheck="false">
-      </div>
       <div class="two">
         <div class="field">
-          <label for="pathStyle">Song paths in playlists</label>
-          <select id="pathStyle">
-            <option value="absolute">From the iPod's root</option>
+          <label for="pPathStyle">Song paths in playlists</label>
+          <select id="pPathStyle">
+            <option value="absolute">From the player's root</option>
             <option value="relative">Relative to the playlist</option>
           </select>
         </div>
         <div class="field">
-          <label for="devicePrefix">iPod root is called</label>
-          <input id="devicePrefix" type="text" spellcheck="false">
+          <label for="pPrefix">Player's root is called</label>
+          <input id="pPrefix" type="text" placeholder="Detect" spellcheck="false">
         </div>
       </div>
-      <div class="field">
-        <label for="mountRoot">iPod drive on this computer</label>
-        <input id="mountRoot" type="text" spellcheck="false">
-        <div class="path" id="example"></div>
-      </div>
+      <div class="path" id="pExample" style="margin: -8px 0 18px"></div>
     </div>
 
     <div class="group">
-      <h3>Automatic syncing</h3>
-      <p class="hint">On top of what you pick yourself. Nothing is ever deleted from the iPod.</p>
+      <h3>Extras</h3>
       <div class="checks">
-        <label class="check"><input id="auto" type="checkbox"><span>Sync when the iPod is plugged in</span></label>
-        <label class="check"><input id="allPlaylists" type="checkbox"><span>Every Navidrome playlist, including new ones</span></label>
+        <label class="check"><input id="pLyrics" type="checkbox"><span>Lyrics<br><span class="hint">Saves lyrics next to each song (Rockbox's Lrcplayer reads them).</span></span></label>
+        <label class="check"><input id="pArt" type="checkbox"><span>Album art as cover.jpg<br><span class="hint">For players that don't read art inside the song files.</span></span></label>
+        <label class="check"><input id="pEject" type="checkbox"><span>Eject when done<br><span class="hint">So you can just unplug it after a sync.</span></span></label>
+      </div>
+    </div>
+    <div class="row-end">
+      <button class="btn" value="save">Save to player</button>
+      <button class="btn quiet" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="settings">
+  <form method="dialog" id="settingsForm">
+    <h2>Settings</h2>
+    <p class="lead">For every player. Folders and formats are in each player's own settings.</p>
+
+    <div class="group" id="libraryGroup" hidden>
+      <h3>Music library</h3>
+      <p class="hint">Search and Most played show one library; songs already on your list keep syncing.</p>
+      <div class="field radios" id="libraryRadios"></div>
+    </div>
+
+    <div class="group">
+      <h3>Syncing</h3>
+      <p class="hint">On top of what you pick yourself. Nothing you put on a player is ever deleted; only old episodes this app copied roll off.</p>
+      <div class="checks">
+        <label class="check"><input id="auto" type="checkbox"><span>Sync when a player is plugged in</span></label>
+        <label class="check"><input id="adopt" type="checkbox"><span>Add music already on a player to my list<br><span class="hint">Music on it that's in your library joins your list, so it's kept, gets covers and lyrics, and goes to your other players. Music that isn't in your library stays as it is.</span></span></label>
+        <label class="check"><input id="notify" type="checkbox"><span>Desktop notifications<br><span class="hint">When a sync starts and when it's done.</span></span></label>
+        <label class="check"><input id="allPlaylists" type="checkbox"><span id="allPlaylistsText">Every playlist, including new ones</span></label>
       </div>
       <div class="two">
         <div class="field">
@@ -267,6 +450,42 @@
           <input id="topAlbums" type="number" min="0" max="500">
           <div class="hint">0 turns this off.</div>
         </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Podcasts and shows</h3>
+      <div class="two">
+        <div class="field">
+          <label for="podcastEpisodes">Podcast episodes to keep</label>
+          <input id="podcastEpisodes" type="number" min="1" max="50">
+          <div class="hint">The newest ones of each podcast.</div>
+        </div>
+        <div class="field">
+          <label for="showEpisodes">Show episodes to keep</label>
+          <input id="showEpisodes" type="number" min="1" max="50">
+          <div class="hint">Of each show, unless you set it for the show.</div>
+        </div>
+      </div>
+      <div class="field">
+        <label for="showOrder">Shows keep</label>
+        <select id="showOrder">
+          <option value="newest">Newest episodes</option>
+          <option value="unwatched">Next unwatched episodes</option>
+        </select>
+      </div>
+      <div class="checks">
+        <label class="check"><input id="rolling" type="checkbox"><span>Remove older episodes and podcast episodes from the player<br><span class="hint">Only files this app copied are ever removed.</span></span></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Converting</h3>
+      <p class="hint">For songs in a format a player can't play. Files you upload are always converted on this computer.</p>
+      <div class="field radios">
+        <label class="check"><input type="radio" name="convertWith" value="server"><span id="convertServerText">Music server</span></label>
+        <label class="check"><input type="radio" name="convertWith" value="computer"><span>This computer (ffmpeg)</span></label>
+        <div class="hint warn" id="ffmpegHint" hidden>ffmpeg isn't installed on this computer, so it can't convert songs. Install ffmpeg and restart.</div>
       </div>
     </div>
 
@@ -286,13 +505,26 @@
     <div class="group">
       <h3>Extras</h3>
       <div class="checks">
-        <label class="check"><input id="lyrics" type="checkbox"><span>Lyrics<br><span class="hint">Saves lyrics next to each song for Rockbox's Lrcplayer.</span></span></label>
-        <label class="check"><input id="scrobble" type="checkbox"><span>Send iPod plays to Navidrome<br><span class="hint">Reads Rockbox's play log (.rockbox/playback.log, or .scrobbler.log on older builds).</span></span></label>
+        <label class="check"><input id="scrobble" type="checkbox"><span id="scrobbleText">Send plays to your library</span></label>
         <label class="check"><input id="cleanup" type="checkbox"><span>Clean up junk files<br><span class="hint">Removes macOS ._ files and unfinished downloads.</span></span></label>
       </div>
     </div>
     <div class="row-end">
       <button class="btn" value="save">Save</button>
+      <button class="btn quiet" value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="showDialog">
+  <form method="dialog" id="showForm">
+    <div class="show-head">
+      <span class="thumb" id="showArt"></span>
+      <div><h2 id="showName">Show</h2><p class="lead" id="showLead"></p></div>
+    </div>
+    <div id="showBody"><p class="lead">Loading…</p></div>
+    <div class="row-end">
+      <button class="btn" value="save" id="showSave" disabled>Save</button>
       <button class="btn quiet" value="cancel" formnovalidate>Cancel</button>
     </div>
   </form>
@@ -304,9 +536,29 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const art = (id, size) => `/art/${encodeURIComponent(id)}?size=${size}`;
 const check = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m4 12.5 5 5L20 6.5"/></svg>`;
 const json = (method, body) => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+const plural = (n, one, many = one + "s") => `${n} ${n === 1 ? one : many}`;
+const bytes = (n) => { const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++; } return `${n < 10 && i ? n.toFixed(1) : Math.round(n)} ${u[i]}`; };
+const when = (t) => new Date(t).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+const base = (p) => String(p).split("/").filter(Boolean).pop() || p;
 
 let view = "top", lastView = "top", app = null, lastDone = -1, wasRunning = false;
 let albums = [], sel = 0;
+
+// What the library and the player are called, from the server's state
+const lib = () => (app?.sources?.length ? app.sources.join(" and ") : "your library");
+const pn = () => app?.player?.name || "your player";
+
+// Shelves of audiobooks, podcasts and video: each is a tab whose view is the shelf's name
+const SHELVES = { book: "Audiobooks", podcast: "Podcasts", movie: "Movies", series: "Shows" };
+const isShelf = (v) => Object.hasOwn(SHELVES, v);
+// The main search covers music and every shelf there is ("Search Jellyfin, movies and shows")
+const placeholder = () => {
+  const extra = (app?.shelves ?? []).map((s) => SHELVES[s].toLowerCase());
+  const music = app?.libraries?.active || (app?.sources?.length ? app.sources.join(" and ") : "your library");
+  const all = [music, ...extra];
+  $("q").placeholder = isShelf(view) ? `Search ${SHELVES[view].toLowerCase()}`
+    : `Search ${all.length > 1 ? `${all.slice(0, -1).join(", ")} and ${all.at(-1)}` : music}`;
+};
 
 // ---- Cover Flow ----
 
@@ -374,6 +626,7 @@ $("scrub").addEventListener("input", (e) => go(Number(e.target.value)));
 addEventListener("resize", layoutFlow);
 
 function showAlbum(al) {
+  if (isShelf(view)) view = "top"; // album search, not a shelf filter
   $("q").value = al.album;
   search();
   $("q").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
@@ -384,6 +637,7 @@ function showAlbum(al) {
 
 const selected = new Map();
 const keyOf = (p) => `${p.kind}:${p.id}`;
+const splitKey = (k) => { const i = k.indexOf(":"); return [k.slice(0, i), k.slice(i + 1)]; }; // ids can contain ":" too
 let items = new Map(); // key -> item currently rendered, so ticks can look up what they refer to
 
 function updateBatch() {
@@ -407,6 +661,7 @@ $("list").addEventListener("change", (e) => {
     if (view === "top" && $("selectAll")) $("selectAll").textContent = selectAllLabel();
     return updateBatch();
   }
+  if (e.target.id === "upCat") { upCategory = e.target.value; return; }
   const mode = e.target.closest("[data-mode]");
   if (mode) setPlaylistMode(mode.dataset.mode, mode.value === "albums");
 });
@@ -426,41 +681,66 @@ $("batchAdd").onclick = async () => {
 // ---- Rows ----
 
 const songItem = (s) => ({ kind: "song", id: s.id, name: s.title, sub: s.artist, art: s.albumId, song: s });
+const songState = (s) => (s.onDevice ? `<span class="state on">${check}On player</span>` : `<span class="state">Next sync</span>`);
 
 function songRow(s) {
   const inner = `
-    <img class="thumb" src="${art(s.albumId, 96)}" alt="" loading="lazy" onerror="this.removeAttribute('src')">
+    <img class="thumb" src="${art(s.albumId, 96)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: this.className }))">
     <div class="meta"><div class="t">${esc(s.title)}</div><div class="s">${esc(s.artist)}<span class="alb">${esc(s.album)}</span></div></div>
-    <span class="plays">${s.playCount ? `${s.playCount} ${s.playCount === 1 ? "play" : "plays"}` : ""}</span>
+    <span class="plays">${s.playCount ? plural(s.playCount, "play") : ""}</span>
     <span class="fmt">${esc(s.suffix).toUpperCase()}</span>`;
   if (!s.wanted) return selectable(songItem(s), inner);
-  const state = s.onDevice ? `<span class="state on">${check}On iPod</span>` : `<span class="state">Next sync</span>`;
-  return `<li class="song">${inner}<div class="act">${state}</div></li>`;
+  return `<li class="song">${inner}<div class="act">${songState(s)}</div></li>`;
 }
 
+const countText = (p) => plural(p.count, p.kind === "podcast" || p.kind === "series" || p.kind === "season" ? "episode" : p.kind === "book" ? "track" : "file");
+// Opens the show dialog (seasons, episodes, extras); on rows of kind "series"
+const showBtn = (p, label = "Seasons") => (p.kind === "series" ? `<button type="button" class="mini" data-show="${esc(p.id)}" title="Pick seasons, episodes or extras">${label}</button>` : "");
+
 function itemInner(p) {
-  return `<img class="thumb ${p.kind === "artist" ? "round" : ""}" src="${art(p.art, 96)}" alt="" loading="lazy" onerror="this.removeAttribute('src')">
-    <div class="meta"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.sub)}</div></div>
+  const sub = [p.sub, p.count ? countText(p) : ""].filter(Boolean).join(" · ");
+  return `<img class="thumb ${p.kind === "artist" ? "round" : ""}" src="${art(p.art, 96)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: this.className }))">
+    <div class="meta"><div class="t">${esc(p.name)}</div><div class="s">${esc(sub)}</div></div>
     ${p.plays ? `<span class="plays">${p.plays} plays</span>` : ""}`;
 }
 
 function itemRow(p) {
-  if (!p.picked) return selectable(p, itemInner(p));
+  if (!p.picked) return selectable(p, itemInner(p) + showBtn(p));
   const mode = p.kind === "playlist" ? `<span class="state">${p.withAlbums ? "With full albums" : "Songs only"}</span>` : "";
-  return `<li class="song">${itemInner(p)}<div class="act">${mode}<span class="state on">${check}On your list</span></div></li>`;
+  return `<li class="song">${itemInner(p)}<div class="act">${mode}${showBtn(p)}<span class="state on">${check}On your list</span></div></li>`;
 }
 
-const kindLabel = { artist: "Artist", album: "Album", playlist: "Playlist", song: "Song" };
+const kindLabel = { artist: "Artist", album: "Album", playlist: "Playlist", song: "Song", book: "Audiobook", podcast: "Podcast", video: "Movie", series: "Show", season: "Season" };
+// Single episodes and extras are "video" picks filed under a show's folder
+const pickLabel = (p) => (p.kind === "video" && p.options?.folder?.length ? (p.options.folder[1] === "Extras" ? "Extra" : "Episode") : kindLabel[p.kind] || p.kind);
+
+// How a show keeps itself up to date: "Newest 3 · removes older", "Next 3 unwatched"
+function rollingText(o) {
+  const cfg = app?.settings ?? {};
+  const n = o.latest ?? cfg.showEpisodes ?? 3, order = o.order ?? cfg.showOrder ?? "unwatched", rolling = o.rolling ?? cfg.rolling;
+  return `${order === "newest" ? `Newest ${n}` : `Next ${n} unwatched`}${rolling ? " · removes older" : ""}`;
+}
 
 function mineRow(p) {
   const extra = p.kind === "playlist"
     ? `<select class="mode" data-mode="${esc(p.id)}" aria-label="What to copy for ${esc(p.name)}">
         <option value="songs" ${p.withAlbums ? "" : "selected"}>Songs only</option>
         <option value="albums" ${p.withAlbums ? "selected" : ""}>Songs + full albums</option></select>`
-    : `<span class="fmt">${kindLabel[p.kind]}</span>`;
-  const sub = p.kind === "artist" ? "Every album" : p.sub;
+    : `<span class="fmt">${esc(pickLabel(p))}</span>`;
+  const sub = p.kind === "artist" ? "Every album" : p.kind === "series" && p.options ? rollingText(p.options) : p.sub;
   return `<li class="song">${itemInner({ ...p, sub })}
-    <div class="act">${extra}<button class="mini rm" data-rm="${esc(keyOf(p))}" title="Stops syncing this. Files already copied stay on your iPod.">Remove</button></div></li>`;
+    <div class="act">${extra}${showBtn(p, "Open")}<button class="mini rm" data-rm="${esc(keyOf(p))}" title="Stops syncing this. Files already copied stay on your players.">Remove</button></div></li>`;
+}
+
+const CATS = { music: "Music", audiobook: "Audiobook", podcast: "Podcast", video: "Video" };
+
+function fileRow(s) {
+  return `<li class="song">
+    <img class="thumb" src="${art(s.id, 96)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: this.className }))">
+    <div class="meta"><div class="t">${esc(s.title || s.name)}</div><div class="s">${esc(s.artist)}<span class="alb">${esc(s.album || s.name)}</span></div></div>
+    <span class="plays">${s.size ? bytes(s.size) : ""}</span>
+    <span class="fmt">${esc(s.suffix).toUpperCase()}</span>
+    <div class="act">${s.category ? `<span class="badge">${esc(CATS[s.category] || s.category)}</span>` : ""}${app?.player?.connected ? songState(s) : ""}<button class="mini rm" data-file="${esc(s.id)}" title="Deletes the uploaded file from this computer. Copies already on a player stay there.">Remove</button></div></li>`;
 }
 
 async function setPlaylistMode(id, withAlbums) {
@@ -476,6 +756,14 @@ $("list").addEventListener("click", async (e) => {
     for (const p of open) all ? selected.delete(keyOf(p)) : selected.set(keyOf(p), p);
     updateBatch();
     return render();
+  }
+  if (e.target.closest("[data-open-settings]")) return openSettings();
+  const sh = e.target.closest("[data-show]");
+  if (sh) { e.preventDefault(); return openShow(sh.dataset.show); } // inside a row's label: don't tick it
+  if (e.target.closest("[data-import]")) {
+    // Queued like a sync; the dock shows its progress and the list fills in when it's done
+    try { await post("/api/player/import", { root: app.player?.root }); } catch (err) { say(err.message); }
+    return refresh();
   }
   const dismiss = e.target.closest("[data-dismiss]");
   if (dismiss) {
@@ -507,9 +795,16 @@ $("list").addEventListener("click", async (e) => {
     data = null;
     return setView("top");
   }
+  const file = e.target.closest("[data-file]");
+  if (file) {
+    const s = data.find((x) => x.id === file.dataset.file);
+    if (!confirm(`Remove “${s?.title ?? "this file"}”? The uploaded file is deleted from this computer.`)) return;
+    await fetch(`/api/files/${encodeURIComponent(file.dataset.file)}`, { method: "DELETE" });
+    return Promise.all([loadList(), refresh()]);
+  }
   const rm = e.target.closest("[data-rm]");
   if (!rm) return;
-  const [kind, id] = rm.dataset.rm.split(":");
+  const [kind, id] = splitKey(rm.dataset.rm);
   await fetch(`/api/picks/${kind}/${encodeURIComponent(id)}`, { method: "DELETE" });
   await Promise.all([loadList(), refresh()]);
 });
@@ -536,23 +831,45 @@ function render() {
     const head = `<li class="section split"><div class="seg" role="group" aria-label="Show most played">${seg}</div>
       ${open.length ? `<button class="mini" id="selectAll">${selectAllLabel()}</button>` : ""}</li>`;
     const rows = (topKind === "songs" ? data.map(songRow) : data.map(itemRow)).join("");
-    html = head + (rows || `<li class="empty">No play counts yet. Listen to something in Navidrome first.</li>`);
+    html = head + (rows || `<li class="empty">No play counts yet. Listen to something in ${esc(lib())} first.</li>`);
   }
-  if (view === "playlists") html = data.map(itemRow).join("") || `<li class="empty">No playlists in Navidrome yet.</li>`;
-  if (view === "ipod") {
+  if (view === "playlists") html = data.map(itemRow).join("") || `<li class="empty">No playlists in ${esc(lib())} yet.</li>`;
+  if (view === "player") {
     const albums = data.albums.map((a) => `<li class="song">
-      ${a.art ? `<img class="thumb" src="${art(a.art, 96)}" alt="" loading="lazy" onerror="this.removeAttribute('src')">` : `<span class="thumb"></span>`}
+      ${a.art ? `<img class="thumb" src="${art(a.art, 96)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: this.className }))">` : `<span class="thumb"></span>`}
       <div class="meta"><div class="t">${esc(a.album)}</div><div class="s">${esc(a.artist)}</div></div>
-      <div class="act">${a.yours ? `<span class="fmt">Added by you</span>` : ""}<span class="state">${a.tracks} ${a.tracks === 1 ? "song" : "songs"}</span></div></li>`);
+      <div class="act">${a.yours ? `<span class="fmt">Added by you</span>` : ""}<span class="state">${plural(a.tracks, "song")}</span></div></li>`);
     const lists = data.playlists.map((p) => `<li class="song"><div class="meta"><div class="t">${esc(p.name)}</div>
-      <div class="s">${p.entries} ${p.entries === 1 ? "song" : "songs"}</div></div>
+      <div class="s">${plural(p.entries, "song")}</div></div>
       <div class="act">${p.broken ? `<span class="state warn">${p.broken} missing</span>` : `<span class="state on">${check}All there</span>`}</div></li>`);
-    html = !data.connected ? `<li class="empty">Plug in your iPod to see what's on it.</li>`
-      : section("Playlists", lists) + section(`Albums (${data.albums.length})`, albums) || `<li class="empty">Nothing found yet. Press Preview to scan your iPod without changing anything.</li>`;
+    // What the player carries between computers: its copy of your list, and (optionally) the logins
+    const sh = app.player?.shared;
+    const songs = data.albums.reduce((n, a) => n + a.tracks, 0);
+    const carry = [
+      `${plural(data.albums.length, "album")}, ${plural(songs, "song")}`,
+      sh ? `your list (${plural(sh.picks, "item")}) saved here by ${esc(sh.savedBy)} ${when(sh.savedAt)}` : "your list is saved here after the next sync",
+      app.player?.hasKeys ? "server logins saved here" : "",
+    ].filter(Boolean).join(" · ");
+    const imp = app.player?.imported;
+    const head = `<li class="section split"><span>${carry}</span><button class="mini" data-import>Build my list from ${esc(pn())}</button></li>`
+      + (imp ? `<li class="section">Last built ${when(imp.at)}: ${plural(imp.albums, "album")}, ${plural(imp.songs, "song")}, ${plural(imp.playlists, "playlist")}${imp.notInLibrary ? ` (${plural(imp.notInLibrary, "file")} not in your library)` : ""}</li>` : "");
+    const media = (cat) => (data.media ?? []).filter((m) => m.category === cat).map((m) => `<li class="song">
+      <div class="meta"><div class="t">${esc(m.name)}</div></div><div class="act"><span class="state">${plural(m.files, "file")}</span></div></li>`);
+    html = !data.connected ? `<li class="empty">Plug in ${esc(pn())} to see what's on it.</li>`
+      : head + (section("Playlists", lists) + section(`Albums (${data.albums.length})`, albums)
+        + section("Audiobooks", media("audiobooks")) + section("Podcasts", media("podcasts")) + section("Videos", media("videos")) || `<li class="empty">Nothing found yet. Press Preview to scan ${esc(pn())} without changing anything.</li>`);
+  }
+  if (view === "files") {
+    const head = `<li class="section split"><span>Music, audiobooks, podcasts and videos you add here go onto every player.</span>
+      <span class="actions"><select class="mode" id="upCat" aria-label="Add files as" title="What the next files you add are. Auto: videos by their type, .m4b as audiobooks, the rest as music.">
+        ${[["", "Auto"], ...Object.entries(CATS)].map(([v, l]) => `<option value="${v}" ${v === upCategory ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <label class="mini" for="fileInput" tabindex="0" id="addFiles">Add files…</label></span></li>`;
+    const ups = uploads.map(uploadRow).join("");
+    html = head + ups + ((Array.isArray(data) ? data : []).map(fileRow).join("") || (ups ? "" : `<li class="empty">Drop music, audiobooks, podcasts or videos anywhere on this page, or press Add files.</li>`));
   }
   if (view === "missing") {
     const n = data.songs.length;
-    const head = `<li class="section split"><span>${n} ${n === 1 ? "song" : "songs"} you play on Last.fm that aren't in your library</span>
+    const head = `<li class="section split"><span>${plural(n, "song")} you play on Last.fm that aren't in your library</span>
       <span class="actions">${n ? `<button class="mini" id="copyMissing">Copy list</button><a class="mini" href="/api/missing.csv" download>Download CSV</a>` : ""}
       ${data.dismissed ? `<button class="mini rm" id="restoreMissing">Restore ${data.dismissed} dismissed</button>` : ""}</span></li>`;
     const rows = data.songs.map((m) => `<li class="song">
@@ -563,9 +880,21 @@ function render() {
       ? "Nothing missing. Songs show up here when a Last.fm playlist has a track that isn't in your library; they drop off once you add them."
       : "Add your Last.fm key to .env to see which songs you play that aren't in your library."}</li>`);
   }
-  if (view === "mine") html = mine.map(mineRow).join("") || `<li class="empty">Search for artists, albums or songs, tick them, then press Add to iPod.</li>`;
+  if (view === "mine") html = mine.map(mineRow).join("") || `<li class="empty">Search for artists, albums or songs, tick them, then press Add to your list.${
+    app.player?.connected ? `<br><br>Already filled ${esc(pn())} on another computer? <button class="mini" data-import>Build my list from ${esc(pn())}</button>` : ""}</li>`;
+  if (isShelf(view)) {
+    const cfg = app.settings, n = view === "podcast" ? cfg.podcastEpisodes : view === "series" ? cfg.showEpisodes : 0;
+    const older = cfg.rolling ? " and removes older ones" : "";
+    const note = !n ? "" : view === "podcast" ? `Keeps the newest ${plural(n, "episode")} of each podcast${older}`
+      : cfg.showOrder === "newest" ? `Keeps the newest ${plural(n, "episode")} of each show${older}`
+      : `Keeps your next ${plural(n, "unwatched episode")} of each show${older}`;
+    html = (note ? `<li class="section split"><span>${note}</span><button class="mini" data-open-settings>Change</button></li>` : "")
+      + (data.map(itemRow).join("") || `<li class="empty">${q ? `Nothing matches “${esc(q)}”.` : `No ${SHELVES[view].toLowerCase()} yet.`}</li>`);
+  }
   if (view === "search") {
-    html = section("Artists", data.artists.map(itemRow)) + section("Albums", data.albums.map(itemRow)) + section("Songs", data.songs.map(songRow));
+    const media = data.media ?? {};
+    html = section("Artists", data.artists.map(itemRow)) + section("Albums", data.albums.map(itemRow)) + section("Songs", data.songs.map(songRow))
+      + ["movie", "series", "book", "podcast"].map((s) => section(SHELVES[s], (media[s] ?? []).map(itemRow))).join("");
     html ||= `<li class="empty">Nothing matches “${esc(q)}”.</li>`;
   }
   $("list").innerHTML = html;
@@ -573,12 +902,13 @@ function render() {
 
 async function loadList() {
   const q = $("q").value.trim();
-  const url = { top: `/api/top?kind=${topKind}`, playlists: "/api/playlists", mine: "/api/picks", ipod: "/api/ipod", missing: "/api/missing", search: `/api/search?q=${encodeURIComponent(q)}` }[view];
+  const url = { top: `/api/top?kind=${topKind}`, playlists: "/api/playlists", mine: "/api/picks", files: "/api/files", player: "/api/player/contents", missing: "/api/missing", search: `/api/search?q=${encodeURIComponent(q)}` }[view]
+    ?? `/api/media?shelf=${view}${q ? `&q=${encodeURIComponent(q)}` : ""}`;
   const forView = view, forKind = topKind;
   const res = await fetch(url);
   const body = await res.json();
-  if (forView !== view || forKind !== topKind || (view === "search" && q !== $("q").value.trim())) return; // something newer is on its way
-  if (!res.ok) return ($("list").innerHTML = `<li class="empty">Couldn't reach Navidrome: ${esc(body.error)}</li>`);
+  if (forView !== view || forKind !== topKind || ((view === "search" || isShelf(view)) && q !== $("q").value.trim())) return; // something newer is on its way
+  if (!res.ok) return ($("list").innerHTML = `<li class="empty">Couldn't reach ${esc(lib())}: ${esc(body.error)}</li>`);
   if (view === "mine") mine = body; else data = body;
   render();
 }
@@ -588,6 +918,7 @@ function setView(v) {
   if (v !== "search") lastView = v;
   for (const t of document.querySelectorAll(".tab")) t.setAttribute("aria-selected", t.dataset.view === v);
   $("searchTab").hidden = v !== "search";
+  placeholder();
   $("list").innerHTML = `<li class="empty">Loading…</li>`;
   loadList();
 }
@@ -598,6 +929,7 @@ function search() {
   const q = $("q").value.trim();
   $("searchBox").classList.toggle("has", !!$("q").value);
   clearTimeout(searchTimer);
+  if (isShelf(view)) { searchTimer = setTimeout(loadList, 220); return; } // a shelf filters itself
   if (!q) return setView(lastView);
   searchTimer = setTimeout(() => setView("search"), 220);
 }
@@ -605,57 +937,206 @@ $("q").addEventListener("input", search);
 $("q").addEventListener("keydown", (e) => { if (e.key === "Escape") { $("q").value = ""; search(); } });
 $("clear").onclick = () => { $("q").value = ""; search(); $("q").focus(); };
 
-// ---- Sync status ----
+// ---- Your files: drop or pick, uploaded one at a time (the server may be short on memory) ----
 
-let devVersion = null, reportKey = "";
+const MEDIA = /\.(flac|mp3|m4a|m4b|aac|alac|ogg|oga|opus|wav|aiff?|wma|ape|wv|mpc|mp4|mkv|avi|mov|m4v|webm|mpe?g|wmv|ts)$/i;
+let uploads = [], uploading = false, upCategory = ""; // "" = automatic
+const upMeta = (u) => `${bytes(u.file.size)} · ${CATS[u.category] || "Auto"}`;
+
+function uploadRow(u, i) {
+  const pct = u.total ? Math.round((u.loaded / u.total) * 100) : 0;
+  const status = u.state === "error" ? `<span class="warn">${esc(u.error)}</span>`
+    : u.state === "done" ? "Added" : u.state === "uploading" ? `Uploading, ${pct}%` : "Waiting";
+  return `<li class="song up"><span class="thumb"></span><div class="meta"><div class="t">${esc(u.file.name)}</div>
+    <div class="s" id="upText${i}">${upMeta(u)} · ${status}</div>
+    ${u.state === "uploading" || u.state === "waiting" ? `<div class="track"><div id="upBar${i}" style="transform: scaleX(${pct / 100})"></div></div>` : ""}</div></li>`;
+}
+
+function addFiles(list) {
+  for (const file of list) uploads.push(MEDIA.test(file.name) ? { file, category: upCategory, state: "waiting", loaded: 0, total: file.size } : { file, state: "error", error: "Not a music or video file" });
+  if (view !== "files") { $("q").value = ""; $("searchBox").classList.remove("has"); setView("files"); } else render();
+  if (!uploading) uploadAll();
+}
+
+function put(u, i) {
+  return new Promise((resolve) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", `/api/files?name=${encodeURIComponent(u.file.name)}${u.category ? `&category=${u.category}` : ""}`);
+    xhr.upload.onprogress = (e) => {
+      u.loaded = e.loaded; u.total = e.total || u.file.size;
+      const pct = u.total ? u.loaded / u.total : 0;
+      if ($(`upBar${i}`)) $(`upBar${i}`).style.transform = `scaleX(${pct})`;
+      if ($(`upText${i}`)) $(`upText${i}`).textContent = `${upMeta(u)} · Uploading, ${Math.round(pct * 100)}%`;
+    };
+    xhr.onload = () => {
+      let body = {};
+      try { body = JSON.parse(xhr.responseText); } catch {}
+      if (xhr.status >= 200 && xhr.status < 300) u.state = "done";
+      else Object.assign(u, { state: "error", error: body.error || `Upload failed (${xhr.status})` });
+      resolve();
+    };
+    xhr.onerror = () => { Object.assign(u, { state: "error", error: "Upload failed: the connection dropped" }); resolve(); };
+    xhr.send(u.file);
+  });
+}
+
+async function uploadAll() {
+  uploading = true;
+  let added = 0;
+  for (let i = 0; i < uploads.length; i++) {
+    const u = uploads[i];
+    if (u.state !== "waiting") continue;
+    u.state = "uploading";
+    if (view === "files") render();
+    await put(u, i);
+    if (u.state === "done") added++;
+    if (view === "files") render();
+  }
+  uploading = false;
+  if (added) await fetch("/api/files", { method: "POST" }); // syncs if a player is connected
+  uploads = uploads.filter((u) => u.state === "error"); // keep failures visible until the next batch
+  await refresh();
+  if (view === "files") loadList();
+}
+
+$("fileInput").onchange = (e) => { addFiles([...e.target.files]); e.target.value = ""; };
+$("list").addEventListener("keydown", (e) => { if (e.target.id === "addFiles" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); $("fileInput").click(); } });
+let dragDepth = 0;
+const hasFiles = (e) => [...(e.dataTransfer?.types ?? [])].includes("Files");
+addEventListener("dragenter", (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; $("drop").hidden = false; });
+addEventListener("dragover", (e) => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener("dragleave", (e) => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; $("drop").hidden = true; } });
+addEventListener("drop", (e) => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  $("drop").hidden = true;
+  if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]);
+});
+
+// ---- Dock: the player that's plugged in ----
+
+let devVersion = null, reportKey = "", dockMsgAt = 0, libKey = "";
+const recentEject = () => app.ejected && Date.now() - app.ejected.at < 30 * 60_000 && !app.player?.connected;
+
+function say(msg) {
+  $("dockMsg").textContent = msg || "";
+  $("dockMsg").hidden = !msg;
+  dockMsgAt = Date.now();
+}
+
 async function refresh() {
   app = await (await fetch("/api/state")).json();
-  const { settings: cfg, progress: p, connected, synced, total, picks } = app;
+  const { settings: cfg, progress: p, player: pl, synced, total, picks } = app;
+  const on = !!pl?.connected;
 
   // `bun dev`: reload when the server restarts or index.html changes
   if (app.dev && devVersion && app.dev !== devVersion) location.reload();
   devVersion = app.dev;
 
+  document.title = p.running ? `Syncing ${p.device || pn()} · Nightly Player Sync` : "Nightly Player Sync";
   $("nMine").textContent = picks || "";
+  $("nFiles").textContent = app.uploads || "";
   $("nMissing").textContent = app.missing || "";
-  $("device").classList.toggle("on", connected);
-  $("deviceText").textContent = !cfg.musicDir ? "Set up" : connected ? app.device.mountRoot.split("/").pop() || "iPod" : "iPod not connected";
+  $("playerTab").textContent = pl ? `On ${pl.name}` : "On player";
+  $("device").classList.toggle("on", on);
+  $("device").classList.toggle("busy", p.running);
+  $("deviceText").textContent = !pl ? (recentEject() ? "Safe to unplug" : "No player") : on ? pl.name : `${pl.name} not connected`;
+  placeholder();
+
+  // Music library toggle, when more than one is set up
+  const libs = app.libraries, k = JSON.stringify(libs ?? null);
+  $("libSwitch").hidden = !(libs?.available?.length > 1);
+  if (k !== libKey && libs) $("libs").innerHTML = libs.available.map((l) =>
+    `<button data-lib="${esc(l.toLowerCase())}" aria-pressed="${l === libs.active}">${esc(l)}</button>`).join("");
+  libKey = k;
+
+  // Shelf tabs for what's available
+  const shelves = app.shelves ?? [];
+  for (const t of document.querySelectorAll("[data-shelf]")) t.hidden = !shelves.includes(t.dataset.view);
+  if (isShelf(view) && !shelves.includes(view)) setView("top");
+
+  // Switch between players when several are plugged in
+  $("switch").hidden = app.players.length < 2;
+  if (app.players.length > 1) {
+    $("players").innerHTML = app.players.map((x) =>
+      `<button data-root="${esc(x.root)}" aria-pressed="${x.root === pl?.root}" ${p.running ? "disabled" : ""}>${esc(x.name)}</button>`).join("");
+  }
+
+  $("pname").hidden = !pl;
+  if (pl) {
+    $("pnameText").textContent = pl.name;
+    $("ptype").textContent = pl.type === "rockbox" ? "Rockbox" : "Player";
+  }
 
   const now = p.current[0];
   $("now").style.backgroundImage = now ? `url("${art(now.albumId, 120)}")` : "";
   $("now").firstElementChild.style.visibility = now ? "hidden" : "";
 
   if (p.running) {
-    $("head").textContent = p.phase === "Copying" && p.total ? `Copying ${Math.min(p.done + 1, p.total)} of ${p.total}`
-      : p.phase === "Scanning your iPod" && p.done ? `Scanning your iPod (${p.done} new files read)`
-      : p.phase;
-    $("sub").textContent = now ? `${now.title}, ${now.artist}` : "";
+    const name = p.device || pn();
+    $("head").textContent = p.phase === "Copying" && p.total ? `Copying ${Math.min(p.done + 1, p.total)} of ${p.total} to ${name}`
+      : p.phase.startsWith("Scanning") && p.done ? `${p.phase} (${p.done} new files read)`
+      : p.phase || `Syncing ${name}`;
+    const more = app.queue.length ? ` · then ${plural(app.queue.length, "more sync")}` : "";
+    $("sub").textContent = (p.current.slice(0, 2).map((s) => `${s.title}, ${s.artist}`).join(" · ") || "Leave it plugged in.") + more;
     $("bar").style.transform = `scaleX(${p.total ? p.done / p.total : 0})`;
+  } else if (!on) {
+    const ej = recentEject();
+    $("head").textContent = ej ? "Safe to unplug" : pl ? `Plug in ${pl.name}` : "Plug in your player";
+    $("sub").textContent = ej ? `${app.ejected.name} was ejected at ${new Date(app.ejected.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`
+      : app.retry?.onPlugIn ? `The last sync didn't finish. It carries on when you plug ${pn()} back in.`
+      : cfg.auto ? "It syncs as soon as it's connected, then lets you know." : "Then press Sync now to copy anything missing.";
+    $("bar").style.transform = "scaleX(0)";
   } else {
-    const when = [cfg.auto && "when plugged in", cfg.nightlyAt && `every night at ${cfg.nightlyAt}`].filter(Boolean).join(" and ");
-    $("head").textContent = !cfg.musicDir ? "Choose your iPod's music folder"
-      : !connected ? "Plug in your iPod"
-      : !total ? "Nothing on your list yet"
-      : `${synced} of ${total} songs on your iPod`;
+    const auto = [cfg.auto && "when plugged in", cfg.nightlyAt && `every night at ${cfg.nightlyAt}`].filter(Boolean).join(" and ");
+    $("head").textContent = !total ? "Nothing on your list yet"
+      : synced >= total ? "Up to date"
+      : `${synced} of ${plural(total, "song")} on ${pl.name}`;
     const rt = app.retry ?? {};
     const at = rt.at && new Date(rt.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    $("sub").textContent = !cfg.musicDir ? "Open settings to pick where songs go."
-      : rt.onPlugIn ? "The last sync didn't finish. It carries on when you plug the iPod back in."
-      : at ? `The last sync didn't finish. Trying again at ${at} (${rt.attempt} of ${rt.of}).`
-      : !total && !cfg.allPlaylists && !app.lastfm ? "Tick songs, albums, artists or playlists below, then press Add to iPod."
-      : when ? `Syncs ${when}.` : "Press Sync now to copy anything missing.";
-    $("bar").style.transform = `scaleX(${connected && total ? synced / total : 0})`;
+    $("sub").textContent = at ? `The last sync didn't finish. Trying again at ${at} (${rt.attempt} of ${rt.of}).`
+      : !total && !cfg.allPlaylists && !app.lastfm ? "Tick songs, albums, artists or playlists below, or drop in your own files."
+      : synced >= total && total ? `All ${plural(total, "song")} are on ${pl.name}.${auto ? ` Syncs ${auto}.` : ""}`
+      : auto ? `Syncs ${auto}.` : "Press Sync now to copy anything missing.";
+    $("bar").style.transform = `scaleX(${total ? synced / total : 0})`;
   }
-  $("syncBtn").textContent = cfg.musicDir ? "Sync now" : "Choose folder";
-  $("syncBtn").disabled = p.running || (!!cfg.musicDir && !connected);
-  $("previewBtn").hidden = !cfg.musicDir;
-  $("previewBtn").disabled = p.running || !connected;
+  $("trackBox").hidden = !on && !p.running;
+
+  // Storage and last sync
+  $("storage").hidden = !pl || !on;
+  if (pl && on) {
+    const used = pl.size && pl.free != null ? (pl.size - pl.free) / pl.size : 0;
+    $("meterBar").style.width = `${used * 100}%`;
+    $("meter").classList.toggle("full", used > 0.95);
+    $("meter").hidden = !pl.size;
+    $("storageText").textContent = pl.size ? `${bytes(pl.free)} free of ${bytes(pl.size)}` : "";
+    $("lastSync").textContent = pl.lastSync ? `Last synced ${when(pl.lastSync)}` : "Never synced";
+  }
+
+  $("dockActions").hidden = !pl;
+  $("syncBtn").disabled = p.running || !on;
+  $("previewBtn").disabled = p.running || !on;
+  $("ejectBtn").disabled = p.running || !on;
+  $("ejectBtn").hidden = !on;
+
+  $("configHint").hidden = !(pl && on && pl.type === "rockbox" && !pl.configured);
+  $("configHint").innerHTML = `Using Rockbox defaults. <button class="linkish" data-open-player>Save its settings to the player</button> so they travel with it.`;
+
+  // Drives that could become players
+  const drives = !on && !p.running ? app.drives : [];
+  $("drives").hidden = !drives.length;
+  $("drives").innerHTML = drives.length ? `<li class="section" style="width:100%">Other drives on this computer</li>` + drives.map((d) => `<li>
+    <div class="meta"><div class="t">${esc(base(d))}</div><div class="s">${esc(d)}</div></div>
+    <button class="mini" data-setup="${esc(d)}">Set up as a player</button></li>`).join("") : "";
+
+  if (dockMsgAt && Date.now() - dockMsgAt > 15_000) say("");
   renderReport(app.report);
 
-  // Keep the "On iPod" ticks current while copying
+  // Keep the "On player" ticks current while copying
   const tick = p.running ? `${p.phase}:${p.done}` : "";
   if (tick !== lastDone) {
-    if ((wasRunning || p.phase === "Copying") && view !== "mine") loadList();
+    if ((wasRunning || p.phase === "Copying") && view !== "mine" && !uploading) loadList();
     lastDone = tick;
   }
   wasRunning = p.running;
@@ -667,15 +1148,20 @@ function renderReport(r) {
   reportKey = key;
   $("report").hidden = !r;
   if (!r) return;
-  const when = new Date(r.finishedAt ?? r.startedAt).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" });
+  const dev = r.device?.name || "the player";
   const parts = [r.dryRun ? `would copy ${r.wouldCopy?.length ?? 0}` : `copied ${r.copied}`];
   if (r.error) parts.unshift(r.error);
   else {
+    if (r.converted) parts.push(`${r.converted} converted`);
     if (r.present) parts.push(`${r.present} already there`);
     if (r.duplicates) parts.push(`${r.duplicates} duplicates skipped`);
+    if (r.media?.copied) parts.push(`${plural(r.media.copied, "file")} of audiobooks, podcasts and video copied`);
+    if (r.media?.removed) parts.push(`${plural(r.media.removed, "old episode")} removed`);
   }
-  if (r.failed.length) parts.push(`${r.failed.length} failed`);
-  $("reportSummary").textContent = `${r.dryRun ? "Preview" : "Last sync"}, ${when}: ${parts.join(", ")}`;
+  const failed = [...r.failed, ...(r.media?.failed ?? [])];
+  if (failed.length) parts.push(`${failed.length} failed`);
+  if (r.ejected) parts.push("ejected");
+  $("reportSummary").textContent = `${r.dryRun ? "Preview" : "Last sync"}${r.device ? ` of ${r.device.name}` : ""}, ${when(r.finishedAt ?? r.startedAt)}: ${parts.join(", ")}`;
 
   const li = (xs) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
   let body = "";
@@ -686,75 +1172,326 @@ function renderReport(r) {
     }).join("")}</table>`;
   }
   const broken = r.otherPlaylists.filter((p) => p.broken);
-  if (broken.length) body += `<p class="warn">Your own playlists with songs that aren't on the iPod:</p>${li(broken.map((p) => `${p.name}: ${p.broken} of ${p.entries}`))}`;
+  if (broken.length) body += `<p class="warn">Your own playlists with songs that aren't on ${esc(dev)}:</p>${li(broken.map((p) => `${p.name}: ${p.broken} of ${p.entries}`))}`;
   const s = r.scrobbles;
-  if (s && !s.logFound && app.settings.scrobble) body += `<p>No Rockbox play log found. Turn on the play log in Rockbox's Playback Settings to send the iPod's plays to Navidrome.</p>`;
-  if (s?.clockUnset) body += `<p class="warn">The iPod's clock isn't set, so play times sent to Navidrome are estimates. Set it in Rockbox: Settings › General Settings › System › Time &amp; Date.</p>`;
-  if (s?.submitted || s?.unmatched) body += `<p>Sent ${s.submitted} iPod plays to Navidrome${s.unmatched ? `; ${s.unmatched} weren't in your library` : ""}.</p>`;
-  if (s?.pending) body += `<p>${s.pending} iPod plays are waiting to be sent.</p>`;
-  const extras = [r.lyricsWritten && `lyrics for ${r.lyricsWritten} songs`, r.junkRemoved && `${r.junkRemoved} junk files removed`].filter(Boolean);
-  if (extras.length) body += `<p>Also: ${extras.join(", ")}.</p>`;
+  if (s && !s.logFound && app.settings.scrobble && r.device?.type !== "generic") body += `<p>No Rockbox play log found. Turn on the play log in Rockbox's Playback Settings to send ${esc(dev)}'s plays to ${esc(lib())}.</p>`;
+  if (s?.clockUnset) body += `<p class="warn">${esc(dev)}'s clock isn't set, so play times sent to ${esc(lib())} are estimates. Set it in Rockbox: Settings › General Settings › System › Time &amp; Date.</p>`;
+  if (s?.submitted || s?.unmatched) body += `<p>Sent ${s.submitted} plays from ${esc(dev)} to ${esc(lib())}${s.unmatched ? `; ${s.unmatched} weren't in your library` : ""}.</p>`;
+  if (s?.pending) body += `<p>${s.pending} plays from ${esc(dev)} are waiting to be sent.</p>`;
+  const extras = [r.converted && `${r.converted} converted to a format ${dev} plays`, r.media?.converted && `${r.media.converted} audiobook, podcast or video files converted`, r.lyricsWritten && `lyrics for ${r.lyricsWritten} songs`, r.junkRemoved && `${r.junkRemoved} junk files removed`, r.ejected && "ejected, safe to unplug"].filter(Boolean);
+  if (extras.length) body += `<p>Also: ${esc(extras.join(", "))}.</p>`;
   if (r.wouldCopy?.length) body += `<p>Would copy:</p>${li(r.wouldCopy.slice(0, 100))}${r.wouldCopy.length > 100 ? `<p>…and ${r.wouldCopy.length - 100} more.</p>` : ""}`;
   if (r.warnings.length) body += li(r.warnings);
-  if (r.failed.length) body += `<p class="warn">Failed:</p>${li(r.failed)}`;
+  if (failed.length) body += `<p class="warn">Failed:</p>${li(failed)}`;
   const missing = r.playlists.flatMap((p) => p.unmatched.map((u) => `${u} (${p.name})`));
   if (missing.length) body += `<p>Not in your library:</p>${li(missing.slice(0, 50))}`;
   $("reportBody").innerHTML = body || "<p>Nothing else to report.</p>";
 }
 
+async function post(url, body) {
+  const res = await fetch(url, json("POST", body));
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || out.error) throw new Error(out.error || `Something went wrong (${res.status})`);
+  return out;
+}
+
 const startSync = async (dryRun) => {
-  if (!app.settings.musicDir) return openSettings();
-  await fetch("/api/sync", json("POST", { dryRun }));
+  say("");
+  try { await post("/api/sync", { dryRun, root: app.player?.root }); } catch (e) { say(e.message); }
   refresh();
 };
 $("syncBtn").onclick = () => startSync(false);
 $("previewBtn").onclick = () => startSync(true);
+$("ejectBtn").onclick = async () => {
+  say("");
+  $("ejectBtn").disabled = true;
+  try { await post("/api/player/eject", { root: app.player.root }); } catch (e) { say(`Couldn't eject ${pn()}: ${e.message}`); }
+  refresh();
+};
+$("players").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-root]");
+  if (!b || b.getAttribute("aria-pressed") === "true") return;
+  await post("/api/player/show", { root: b.dataset.root }).catch((err) => say(err.message));
+  await refresh();
+  if (view !== "mine") loadList();
+});
+async function setLibrary(library) {
+  await fetch("/api/settings", json("POST", { library }));
+  libKey = "";
+  await refresh();
+  setView(view);
+  loadFlow();
+}
+$("libs").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-lib]");
+  if (b && b.getAttribute("aria-pressed") !== "true") setLibrary(b.dataset.lib);
+});
+$("dock").addEventListener("click", (e) => {
+  const d = e.target.closest("[data-setup]");
+  if (d) return openPlayer(d.dataset.setup);
+  if (e.target.closest("[data-open-player]")) openPlayer();
+});
 
-// ---- Settings ----
+// ---- Player settings (nightly-sync.txt on the player) ----
 
-const ids = ["playlistDir", "pathStyle", "devicePrefix", "mountRoot", "nightlyAt", "topAlbums"];
-const checks = ["auto", "allPlaylists", "lyrics", "scrobble", "cleanup"];
+const CHIPS = ["flac", "mp3", "m4a", "aac", "alac", "ogg", "opus", "wav", "aiff", "wma", "ape", "wv", "mpc"];
+const DEFAULT_FORMATS = { rockbox: ["flac", "mp3", "m4a", "aac", "alac", "ogg", "opus", "wav", "aiff", "wma", "ape", "wv", "mpc"], generic: ["mp3", "m4a", "aac", "flac", "wav"] };
+$("formats").innerHTML = CHIPS.map((f) => `<label class="chip"><input type="checkbox" value="${f}"><span>${f}</span></label>`).join("");
+let editing = null; // { root, isNew, extra: formats the player has that aren't chips (oga, aif…) }
+// Video has its own switch below (with the screen size), so the chips are the other three
+$("content").innerHTML = ["music", "audiobooks", "podcasts"].map((c) => `<label class="chip"><input type="checkbox" value="${c}"><span>${c[0].toUpperCase() + c.slice(1)}</span></label>`).join("");
+
+function setFormats(list) {
+  for (const box of $("formats").querySelectorAll("input")) box.checked = list.includes(box.value);
+}
+
+function openPlayer(root) {
+  const pl = root ? null : app.player;
+  if (!root && !pl) return;
+  const d = pl ?? { root, name: base(root), type: "generic", music: "Music", playlists: "Playlists", formats: DEFAULT_FORMATS.generic,
+    convert: true, convertTo: "mp3", bitrate: 320, lyrics: true, art: true, eject: false, pathStyle: "absolute", prefix: "",
+    audiobooks: "Audiobooks", podcasts: "Podcasts", videos: "Videos", video: false, videoSize: "320x240" };
+  editing = { root: d.root, isNew: !pl, extra: d.formats.filter((f) => !CHIPS.includes(f)) };
+  $("playerTitle").textContent = pl ? `${pl.name} settings` : "Set up a player";
+  $("pRoot").textContent = `Drive: ${d.root}`;
+  $("pName").value = d.name;
+  $("pType").value = d.type;
+  $("pMusic").value = d.music;
+  $("pPlaylists").value = d.playlists;
+  $("pAudiobooks").value = d.audiobooks ?? "Audiobooks";
+  $("pPodcasts").value = d.podcasts ?? "Podcasts";
+  $("pVideos").value = d.videos ?? "Videos";
+  $("pVideoSize").value = d.videoSize || "320x240";
+  const content = d.content ?? ["music", "audiobooks", "podcasts", ...(d.video ? ["video"] : [])];
+  for (const box of $("content").querySelectorAll("input")) box.checked = content.includes(box.value);
+  $("pVideo").checked = content.includes("video");
+  $("pVideo").onchange();
+  setFormats(d.formats);
+  $("pConvert").checked = d.convert !== false;
+  $("pConvert").onchange();
+  $("pConvertTo").value = d.convertTo;
+  $("pBitrate").value = d.bitrate;
+  $("pLyrics").checked = d.lyrics;
+  $("pArt").checked = d.art;
+  $("pEject").checked = d.eject;
+  $("pPathStyle").value = d.pathStyle;
+  $("pPrefix").value = d.prefix;
+  $("pPrefix").placeholder = pl && app.example?.prefix ? app.example.prefix : "Detect";
+  $("pExample").hidden = !(pl && app.example);
+  $("pExample").textContent = pl && app.example ? `Entries look like: ${app.example.entry}` : "";
+  $("playerSettings").showModal();
+}
+// Disabled too, so a stale size can't block saving while video is off
+$("pVideo").onchange = () => { $("videoOpts").hidden = !$("pVideo").checked; $("pVideoSize").disabled = !$("pVideo").checked; };
+$("pConvert").onchange = () => ["convertOpts", "convertOpts2"].forEach((id) => ($(id).hidden = !$("pConvert").checked));
+$("playerBtn").onclick = () => openPlayer();
+$("device").onclick = () => (app?.player ? openPlayer() : $("dock").scrollIntoView({ behavior: "smooth", block: "center" }));
+// A new player starts with the formats its type usually plays
+$("pType").onchange = () => { if (editing?.isNew) setFormats(DEFAULT_FORMATS[$("pType").value]); };
+
+$("playerSettings").addEventListener("close", async () => {
+  if ($("playerSettings").returnValue !== "save" || !editing) return;
+  const formats = [...$("formats").querySelectorAll("input:checked")].map((b) => b.value);
+  const body = {
+    root: editing.root, name: $("pName").value.trim(), type: $("pType").value,
+    music: $("pMusic").value.trim(), playlists: $("pPlaylists").value.trim(),
+    audiobooks: $("pAudiobooks").value.trim(), podcasts: $("pPodcasts").value.trim(), videos: $("pVideos").value.trim(),
+    video: $("pVideo").checked, videoSize: $("pVideoSize").value.trim() || "320x240",
+    content: [...[...$("content").querySelectorAll("input:checked")].map((b) => b.value), ...($("pVideo").checked ? ["video"] : [])],
+    formats: [...formats, ...editing.extra.filter((f) => !formats.includes(f))],
+    convert: $("pConvert").checked, convertTo: $("pConvertTo").value, bitrate: Number($("pBitrate").value) || 320,
+    lyrics: $("pLyrics").checked, art: $("pArt").checked, eject: $("pEject").checked,
+    pathStyle: $("pPathStyle").value, prefix: $("pPrefix").value.trim(),
+  };
+  say("");
+  try { await post("/api/player", body); } catch (e) { say(`Couldn't save to the player: ${e.message}`); }
+  editing = null;
+  await refresh();
+  if (view !== "search") setView(view);
+});
+
+// ---- A show: keep it up to date, or pick seasons, episodes and extras ----
+
+let show = null; // the show detail being edited, with its options as they were when it opened
+const pad = (n) => String(n ?? 0).padStart(2, "0");
+const epCode = (ep) => `S${pad(ep.season)}E${pad(ep.number)}`;
+const pickBox = (attr, picked, label) => `<input type="checkbox" class="box" ${attr} ${picked ? "checked" : ""} aria-label="${esc(label)}">`;
+
+async function openShow(id) {
+  const token = (show = { id, loading: true });
+  $("showName").textContent = "Loading…";
+  $("showLead").textContent = "";
+  $("showArt").replaceWith(Object.assign(document.createElement("span"), { className: "thumb", id: "showArt" }));
+  $("showBody").innerHTML = `<p class="lead">Loading…</p>`;
+  $("showSave").disabled = true;
+  $("showDialog").returnValue = ""; // Escape keeps the last returnValue; don't let it save
+  if (!$("showDialog").open) $("showDialog").showModal();
+  let d;
+  try {
+    const res = await fetch(`/api/media/show?id=${encodeURIComponent(id)}`);
+    d = await res.json();
+    if (!res.ok || d.error) throw new Error(d.error || `Something went wrong (${res.status})`);
+  } catch (e) {
+    if (show !== token) return;
+    $("showName").textContent = "Couldn't open this show";
+    $("showBody").innerHTML = `<p class="warn">${esc(e.message)}</p>`;
+    return;
+  }
+  if (show !== token) return; // another show was opened meanwhile
+  const cfg = app.settings ?? {}, o = d.options ?? {};
+  // Specials (season 0) go last
+  d.seasons = [...(d.seasons ?? [])].sort((a, b) => (a.number === 0) - (b.number === 0) || a.number - b.number);
+  d.extras ??= [];
+  show = { ...d, keep: { latest: o.latest ?? cfg.showEpisodes ?? 3, order: o.order ?? cfg.showOrder ?? "unwatched", rolling: !!(o.rolling ?? cfg.rolling) } };
+
+  $("showName").textContent = d.name;
+  const eps = d.seasons.reduce((n, s) => n + s.episodes.length, 0);
+  $("showLead").textContent = [plural(d.seasons.length, "season"), plural(eps, "episode"), d.extras.length ? plural(d.extras.length, "extra") : ""].filter(Boolean).join(" · ");
+  if (d.art) {
+    const img = Object.assign(document.createElement("img"), { className: "thumb", id: "showArt", alt: "", src: art(d.art, 128) });
+    img.onerror = () => img.replaceWith(Object.assign(document.createElement("span"), { className: "thumb", id: "showArt" }));
+    $("showArt").replaceWith(img);
+  }
+
+  const k = show.keep;
+  const seasons = d.seasons.map((s, si) => {
+    const onPlayer = s.episodes.filter((ep) => ep.onPlayer).length;
+    const rows = s.episodes.map((ep, ei) => `<li><label class="song">
+      ${pickBox(`data-e="${si}:${ei}"`, ep.picked, `${epCode(ep)} ${ep.name}`)}
+      <span class="code">${epCode(ep)}</span>
+      <div class="meta"><div class="t">${esc(ep.name)}</div></div>
+      <span class="act">${ep.played ? `<span class="state">Watched</span>` : ""}${ep.onPlayer ? `<span class="state on">${check}On player</span>` : ""}</span></label></li>`).join("");
+    return `<details class="season" ${s.picked || s.episodes.some((ep) => ep.picked) ? "open" : ""}>
+      <summary>${esc(s.name)}<span class="n">${plural(s.episodes.length, "episode")}${onPlayer ? ` · ${onPlayer} on player` : ""}${s.picked ? " · whole season" : ""}</span></summary>
+      <label class="whole">${pickBox(`data-s="${si}"`, s.picked, `Whole ${s.name}`)}<span>Whole season</span></label>
+      <ul class="eps">${rows}</ul></details>`;
+  }).join("");
+  const extras = d.extras.map((x, xi) => `<li><label class="song">
+    ${pickBox(`data-x="${xi}"`, x.picked, x.name)}
+    <div class="meta"><div class="t">${esc(x.name)}</div></div>
+    <span class="act">${x.onPlayer ? `<span class="state on">${check}On player</span>` : ""}</span></label></li>`).join("");
+
+  $("showBody").innerHTML = `
+    <div class="group" style="border-top: 0; padding-top: 0">
+      <h3>Keep this show up to date</h3>
+      <p class="hint">New episodes are copied on every sync.</p>
+      <label class="check"><input type="checkbox" id="showPick" ${d.picked ? "checked" : ""}><span>Keep ${esc(d.name)} on the player</span></label>
+      <div class="keep-opts" id="showKeep">
+        <div class="field"><label for="showLatest">Keep</label>
+          <input id="showLatest" type="number" min="1" max="50" value="${Number(k.latest) || 3}" aria-label="Episodes to keep"></div>
+        <div class="field"><label for="showOrderPick">Which</label>
+          <select id="showOrderPick">
+            <option value="newest" ${k.order === "newest" ? "selected" : ""}>Newest episodes</option>
+            <option value="unwatched" ${k.order === "newest" ? "" : "selected"}>Next unwatched</option>
+          </select></div>
+      </div>
+      <div class="checks"><label class="check"><input type="checkbox" id="showRolling" ${k.rolling ? "checked" : ""}><span>Remove older episodes from the player<br><span class="hint">Only episodes this app copied are removed.</span></span></label></div>
+    </div>
+    <div class="group">
+      <h3>Seasons and episodes</h3>
+      <p class="hint">Or pick just the parts you want; they stay until you remove them.</p>
+      ${seasons || `<p class="lead">No episodes found.</p>`}
+    </div>
+    ${extras ? `<div class="group"><h3>Extras</h3><ul class="eps" style="border: 1px solid var(--line); border-radius: 10px; overflow: hidden">${extras}</ul></div>` : ""}`;
+  $("showPick").onchange = keepState;
+  keepState();
+  $("showSave").disabled = false;
+}
+
+// The episode count and order only matter while the whole show is kept
+function keepState() {
+  const on = $("showPick").checked;
+  $("showKeep").classList.toggle("off", !on);
+  for (const id of ["showLatest", "showOrderPick", "showRolling"]) $(id).disabled = !on;
+}
+
+$("showDialog").addEventListener("close", async () => {
+  const d = show;
+  show = null;
+  if ($("showDialog").returnValue !== "save" || !d || d.loading) return;
+  const body = $("showBody");
+  const ticked = (sel) => body.querySelector(sel)?.checked;
+  const add = [], remove = [];
+  const toggle = (was, now, item) => { if (now && !was) add.push(item); else if (!now && was) remove.push(`${item.kind}/${encodeURIComponent(item.id)}`); };
+
+  // The whole show, sent again when only its options changed
+  const keep = { latest: Math.min(50, Math.max(1, Math.round(Number($("showLatest").value)) || d.keep.latest)), order: $("showOrderPick").value, rolling: $("showRolling").checked };
+  const changed = keep.latest !== d.keep.latest || keep.order !== d.keep.order || keep.rolling !== d.keep.rolling;
+  const showItem = { kind: "series", id: d.id, name: d.name, sub: "Show", art: d.art, options: keep };
+  if ($("showPick").checked && d.picked && changed) add.push(showItem);
+  else toggle(d.picked, $("showPick").checked, showItem);
+
+  d.seasons.forEach((s, si) => {
+    toggle(s.picked, ticked(`[data-s="${si}"]`), { kind: "season", id: s.id, name: `${d.name} – ${s.name}`, sub: d.name, art: d.art });
+    s.episodes.forEach((ep, ei) => toggle(ep.picked, ticked(`[data-e="${si}:${ei}"]`),
+      { kind: "video", id: ep.id, name: `${epCode(ep)} ${ep.name}`, sub: d.name, art: d.art, options: { folder: [d.name] } }));
+  });
+  d.extras.forEach((x, xi) => toggle(x.picked, ticked(`[data-x="${xi}"]`),
+    { kind: "video", id: x.id, name: x.name, sub: d.name, art: d.art, options: { folder: [d.name, "Extras"] } }));
+
+  if (!add.length && !remove.length) return;
+  say("");
+  try {
+    if (add.length) await post("/api/picks", { items: add });
+    for (const path of remove) {
+      const res = await fetch(`/api/picks/${path}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`Something went wrong (${res.status})`);
+    }
+  } catch (e) { say(`Couldn't save ${d.name}: ${e.message}`); }
+  await Promise.all([loadList(), refresh()]);
+});
+
+// ---- Settings (every player) ----
+
+const ids = ["nightlyAt", "topAlbums"];
+const checks = ["auto", "adopt", "notify", "allPlaylists", "scrobble", "cleanup", "rolling"];
+const counts = ["podcastEpisodes", "showEpisodes"];
 
 function openSettings() {
-  const { settings: cfg, volumes, device } = app;
-  $("dir").value = cfg.musicDir;
+  const { settings: cfg } = app;
   for (const id of ids) $(id).value = cfg[id];
-  for (const id of checks) $(id).checked = cfg[id];
-  $("playlistDir").placeholder = device.playlistDir;
-  $("devicePrefix").placeholder = device.devicePrefix || "/";
-  $("mountRoot").placeholder = device.mountRoot;
-  $("example").textContent = device.example ? `Entries look like: ${device.example}` : "Choose the music folder to see an example.";
+  for (const id of checks) $(id).checked = !!cfg[id];
+  for (const id of counts) $(id).value = cfg[id] ?? "";
+  $("showOrder").value = cfg.showOrder === "newest" ? "newest" : "unwatched";
+  const libs = app.libraries;
+  $("libraryGroup").hidden = !(libs?.available?.length > 1);
+  $("libraryRadios").innerHTML = $("libraryGroup").hidden ? "" : libs.available.map((l) =>
+    `<label class="check"><input type="radio" name="library" value="${esc(l.toLowerCase())}" ${l === libs.active ? "checked" : ""}><span>${esc(l)}</span></label>`).join("");
+  for (const r of document.querySelectorAll("[name=convertWith]")) r.checked = r.value === (cfg.convertWith || "server");
+  $("ffmpegHint").hidden = !!app.ffmpeg;
+  $("allPlaylistsText").textContent = `Every ${app.sources?.length ? app.sources.join(" and ") : "library"} playlist, including new ones`;
+  $("convertServerText").textContent = `Music server (${lib()})`;
+  $("scrobbleText").innerHTML = `Send plays from Rockbox players to ${esc(lib())}<br><span class="hint">Reads Rockbox's play log (.rockbox/playback.log, or .scrobbler.log on older builds).</span>`;
   for (const box of document.querySelectorAll("[data-lf]")) {
     box.checked = cfg.lastfm[box.dataset.lf];
     box.disabled = !app.lastfm;
   }
   $("lastfmHint").textContent = app.lastfm
     ? "Rebuilt on every sync from your Last.fm history, using songs in your library."
-    : "Add lastfm_api_key and lastfm_user to .env (get a free key at last.fm/api), then restart.";
-  $("drives").innerHTML = volumes.map((v) => `<button type="button" class="mini" data-v="${esc(v)}">${esc(v.split("/").pop())}</button>`).join("");
+    : "Add LASTFM_API_KEY and LASTFM_USER to .env (get a free key at last.fm/api), then restart.";
   $("settings").showModal();
 }
-$("device").onclick = openSettings;
-$("drives").addEventListener("click", (e) => {
-  const v = e.target.closest("[data-v]")?.dataset.v;
-  if (v) $("dir").value = v + "/Music";
-});
+$("settingsBtn").onclick = openSettings;
 $("settings").addEventListener("close", async () => {
   if ($("settings").returnValue !== "save") return;
-  const body = { musicDir: $("dir").value, lastfm: {} };
+  const body = { lastfm: {}, convertWith: document.querySelector("[name=convertWith]:checked")?.value || "server", showOrder: $("showOrder").value };
   for (const id of ids) body[id] = id === "topAlbums" ? Number($(id).value) || 0 : $(id).value;
   for (const id of checks) body[id] = $(id).checked;
   for (const box of document.querySelectorAll("[data-lf]")) body.lastfm[box.dataset.lf] = box.checked;
+  for (const id of counts) { const n = Math.round(Number($(id).value)); if (n) body[id] = Math.min(50, Math.max(1, n)); }
+  const library = document.querySelector("[name=library]:checked")?.value;
+  const newLib = library && library !== app.libraries?.active?.toLowerCase();
+  if (library) body.library = library;
   await fetch("/api/settings", json("POST", body));
+  libKey = "";
   await refresh();
-  if (view !== "search") setView(view);
+  if (newLib) { setView(view); loadFlow(); } else if (view !== "search") setView(view);
 });
 
 (async () => {
   await refresh();
   setView("top");
   loadFlow();
-  if (!app.settings.musicDir) openSettings();
   setInterval(refresh, 1500);
 })();
 </script>

@@ -1,12 +1,14 @@
 {
-  "name": "rockbox-navidrome-sync",
+  "name": "nightly-player-sync",
   "private": true,
   "scripts": {
     "start": "bun src/server.ts",
     "dev": "DEV=1 bun --watch src/server.ts",
-    "sync": "bun src/cli.ts"
+    "sync": "bun src/cli.ts",
+    "install-service": "./install.sh"
   },
   "dependencies": {
     "music-metadata": "^12.3.2"
-  }
+  },
+  "version": "2.0.0"
 }

@@ -2,6 +2,11 @@
 .env
 ipod.db
 ipod.db-*
+player-sync.db
+player-sync.db-*
+uploads/
+tmp/
+nightly-player-sync.log
 config.json
 
 node_modules/

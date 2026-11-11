@@ -1,52 +1,51 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
-import { settings } from "./db";
-import { isSingle, type Song } from "./navidrome";
+import { readdirSync, readFileSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
+import { isSingle } from "./albums";
+import { active, isConnected, playable, type Device } from "./device";
+import type { Song } from "./sources/types";
 
-// On the iPod:
+// On the player:
 //   <music>/<Artist>/<Album>/<disc-track> <Title>.<ext>
 //   <music>/<Artist>/Singles/<Title>.<ext>
 //   <playlists>/<Name>.m3u8
 
-// FAT32-safe names (most iPods are FAT32 formatted)
+// FAT32-safe names (most players are FAT32 or exFAT formatted)
 export const clean = (s: string) =>
   (s || "Unknown")
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
     .replace(/[. ]+$/, "")
     .slice(0, 120) || "Unknown";
 
-export function songPath(s: Song) {
+const dev = (): Device => {
+  const d = active();
+  if (!d) throw new Error("No player connected");
+  return d;
+};
+
+// The extension a song gets on this player: its own, or the format it's converted to
+export const targetSuffix = (s: Song, d = dev()) => (playable(d, s.suffix) ? s.suffix : d.convertTo);
+
+export function songPath(s: Song, d = dev()) {
   const single = isSingle(s.albumId);
+  const ext = targetSuffix(s, d);
   // A single filed under "Various Artists" belongs with the person who made it
   const artist = single && /^various artists$/i.test(s.albumArtist) ? s.artist : s.albumArtist || s.artist;
   if (single) {
-    const dir = join(settings.musicDir, clean(artist), "Singles");
-    return { dir, single, file: join(dir, `${clean(s.title)}.${s.suffix}`) };
+    const dir = join(d.musicDir, clean(artist), "Singles");
+    return { dir, single, file: join(dir, `${clean(s.title)}.${ext}`) };
   }
   const track = s.trackNumber ? String(s.trackNumber).padStart(2, "0") + " " : "";
   const disc = s.discNumber > 1 ? `${s.discNumber}-` : "";
-  const dir = join(settings.musicDir, clean(artist), clean(s.album));
-  return { dir, single, file: join(dir, `${disc}${track}${clean(s.title)}.${s.suffix}`) };
+  const dir = join(d.musicDir, clean(artist), clean(s.album));
+  return { dir, single, file: join(dir, `${disc}${track}${clean(s.title)}.${ext}`) };
 }
 
-export const connected = () => !!settings.musicDir && existsSync(settings.musicDir);
+export const connected = () => isConnected(active());
+export const musicDir = () => active()?.musicDir ?? "";
+export const mountRoot = () => dev().root;
+export const playlistDir = () => dev().playlistDir;
 
-// The drive's mount point (/Volumes/IPOD, /media/ipod): walk up until the filesystem changes
-export function mountRoot() {
-  if (settings.mountRoot) return settings.mountRoot;
-  let dir = settings.musicDir;
-  try {
-    const dev = statSync(dir).dev;
-    while (dirname(dir) !== dir && statSync(dirname(dir)).dev === dev) dir = dirname(dir);
-  } catch {
-    dir = dirname(settings.musicDir);
-  }
-  return dir;
-}
-
-export const playlistDir = () => settings.playlistDir || join(mountRoot(), "Playlists");
-
-// Rockbox writes playlist entries like "/<HDD0>/Music/…": borrow that prefix from playlists already on the iPod
+// Rockbox writes playlist entries like "/<HDD0>/Music/…": borrow that prefix from playlists already there
 export function detectDevicePrefix(): string | null {
   try {
     for (const name of readdirSync(playlistDir())) {
@@ -60,13 +59,13 @@ export function detectDevicePrefix(): string | null {
   return null;
 }
 
-export const devicePrefix = () => (settings.devicePrefix || detectDevicePrefix() || "").replace(/\/+$/, "");
+export const devicePrefix = () => (dev().prefix || (dev().type === "rockbox" ? detectDevicePrefix() : null) || "").replace(/\/+$/, "");
 
 const slashes = (p: string) => p.split(sep).join("/");
 
-// How a file on the iPod is written inside a playlist
+// How a file on the player is written inside a playlist
 export function playlistEntry(file: string) {
-  if (settings.pathStyle === "relative") return slashes(relative(playlistDir(), file));
+  if (dev().pathStyle === "relative") return slashes(relative(playlistDir(), file));
   return `${devicePrefix()}/${slashes(relative(mountRoot(), file))}`;
 }
 
